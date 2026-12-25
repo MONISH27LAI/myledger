@@ -1,0 +1,63 @@
+/** Everything that depends on the phone or browser the app is running in. */
+
+const ua = navigator.userAgent;
+
+export const isIOS =
+  /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+
+export const isInstalled =
+  matchMedia("(display-mode: standalone)").matches ||
+  (navigator as { standalone?: boolean }).standalone === true;
+
+/** Encryption and offline use need HTTPS (or localhost while developing). */
+export const isSecure = window.isSecureContext && Boolean(crypto.subtle);
+
+/** Windows drops mail links beyond about 2,000 characters. Phones take far longer ones. */
+export const maxMailUrl = isIOS || /Android/.test(ua) ? 8000 : 1900;
+
+/** Asks the browser not to clear the records when storage runs low. */
+export function keepStorage(): void {
+  void navigator.storage?.persist?.().catch(() => {});
+}
+
+/**
+ * The first version of a file this browser will share. JSON is often not on the
+ * allowed list, so a backup falls back to .txt with the same content.
+ */
+export function backupFile(name: string, content: string): File {
+  const json = new File([content], `${name}.json`, { type: "application/json" });
+  const text = new File([content], `${name}.txt`, { type: "text/plain" });
+  return canShare([json]) || !canShare([text]) ? json : text;
+}
+
+export function csvFile(name: string, content: string): File {
+  return new File([content], `${name}.csv`, { type: "text/csv" });
+}
+
+export function canShare(files: File[]): boolean {
+  return Boolean(navigator.canShare?.({ files }));
+}
+
+/**
+ * Opens the share sheet, or saves the files where there is none. Must be called
+ * straight from a tap: browsers refuse a share that starts later.
+ */
+export async function sendFiles(files: File[], title: string): Promise<"shared" | "saved" | "cancelled"> {
+  if (canShare(files)) {
+    try {
+      await navigator.share({ files, title });
+      return "shared";
+    } catch (error) {
+      if ((error as DOMException).name === "AbortError") return "cancelled";
+      if ((error as DOMException).name !== "NotAllowedError") throw error;
+    }
+  }
+  for (const file of files) {
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(file);
+    link.download = file.name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+  }
+  return "saved";
+}

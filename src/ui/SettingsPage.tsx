@@ -1,0 +1,215 @@
+import { useState } from "react";
+import { BookError, LIMITS, removeCategory, saveCategory, saveSettings, type Category, type CategoryKind } from "../core/book";
+import { formatDate } from "../core/dates";
+import { unlock } from "../storage/profiles";
+import { BackupSheet } from "./BackupSheet";
+import { checkNewPin } from "./Gate";
+import { categoryIcon, Icon, Tile, type IconName } from "./icons";
+import { Choice, Cover, ErrorText, Field, PinField, Sheet, useAction } from "./parts";
+import { locale, useBook } from "./store";
+
+type Panel = "backup" | "details" | "categories" | "pin" | "remove";
+
+const MONTHS = Array.from({ length: 12 }, (_, i) => ({
+  value: i + 1,
+  label: formatDate(`2026-${String(i + 1).padStart(2, "0")}-01`, { month: "long" }, locale),
+}));
+
+export function SettingsPage() {
+  const { book, update, lock } = useBook();
+  const { settings } = book;
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const { error, run } = useAction();
+  const close = () => setPanel(null);
+  const link = (id: Panel, icon: IconName, title: string, details: string) => (
+    <button type="button" className="row" onClick={() => setPanel(id)}>
+      <Tile icon={icon} />
+      <span className="grow"><span className="title">{title}</span><span className="details">{details}</span></span>
+      <Icon name="next" />
+    </button>
+  );
+  const last = book.lastBackupAt
+    ? `Last made ${new Date(book.lastBackupAt).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" })}`
+    : "Never made";
+
+  return (
+    <>
+      <Cover title="Settings" />
+      <div className="card rows">
+        {link("backup", "mail", "Back up to email", `${last}. ${book.changesSinceBackup ? `${book.changesSinceBackup} ${book.changesSinceBackup === 1 ? "change" : "changes"} since.` : "Nothing new since."}`)}
+        {link("details", "person", "Name and email", `${settings.name}, ${settings.email}`)}
+        {link("categories", "tag", "Categories", "Add, rename or hide")}
+        {link("pin", "lock", "Change PIN", "Used to unlock and encrypt your records")}
+      </div>
+      <div className="card">
+        <Field label="Week starts on">
+          {(id) => (
+            <select id={id} value={settings.weekStart} onChange={(e) => void run(() => update((b) => saveSettings(b, { weekStart: Number(e.target.value) })))}>
+              <option value={1}>Monday</option><option value={0}>Sunday</option><option value={6}>Saturday</option>
+            </select>
+          )}
+        </Field>
+        <Field label="Year starts in" hint="Choose April for an April to March financial year.">
+          {(id) => (
+            <select id={id} value={settings.yearStartMonth} onChange={(e) => void run(() => update((b) => saveSettings(b, { yearStartMonth: Number(e.target.value) })))}>
+              {MONTHS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+            </select>
+          )}
+        </Field>
+        <Field label="Lock when not used for">
+          {(id) => (
+            <select id={id} value={settings.autoLockMinutes} onChange={(e) => void run(() => update((b) => saveSettings(b, { autoLockMinutes: Number(e.target.value) })))}>
+              <option value={1}>1 minute</option><option value={5}>5 minutes</option><option value={15}>15 minutes</option>
+            </select>
+          )}
+        </Field>
+        <ErrorText>{error}</ErrorText>
+      </div>
+      <button type="button" className="secondary wide" onClick={lock}>Lock now</button>
+      <p className="hint">
+        To let someone else use this phone, lock the app and choose Add another person. To restore a backup, lock it and choose Restore from a backup.
+      </p>
+      <button type="button" className="quiet danger-text" onClick={() => setPanel("remove")}>Remove my account from this phone</button>
+      <p className="hint">
+        Daybook is free, open source software under the MIT licence. It has no server, no adverts and no tracking. Your records are
+        encrypted on this phone and leave it only when you send them.
+      </p>
+
+      {panel === "backup" && <BackupSheet onClose={close} />}
+      {panel === "details" && <Details onClose={close} />}
+      {panel === "categories" && <Categories onClose={close} />}
+      {panel === "pin" && <ChangePin onClose={close} />}
+      {panel === "remove" && <Remove onClose={close} />}
+    </>
+  );
+}
+
+function Details({ onClose }: { onClose: () => void }) {
+  const { book, update, toast } = useBook();
+  const [name, setName] = useState(book.settings.name);
+  const [email, setEmail] = useState(book.settings.email);
+  const { busy, error, onSubmit } = useAction();
+  return (
+    <Sheet title="Name and email" onClose={onClose}>
+      <form onSubmit={onSubmit(async () => {
+        await update((b) => saveSettings(b, { name, email }));
+        toast("Details saved");
+        onClose();
+      })}>
+        <Field label="Your name">
+          {(id) => <input id={id} value={name} maxLength={LIMITS.name} required onChange={(e) => setName(e.target.value)} />}
+        </Field>
+        <Field label="Your email">
+          {(id) => <input id={id} type="email" autoCapitalize="none" value={email} required onChange={(e) => setEmail(e.target.value)} />}
+        </Field>
+        <ErrorText>{error}</ErrorText>
+        <button className="primary" disabled={busy}>Save</button>
+      </form>
+    </Sheet>
+  );
+}
+
+function Categories({ onClose }: { onClose: () => void }) {
+  const { book, update } = useBook();
+  const [kind, setKind] = useState<CategoryKind>("expense");
+  const [editing, setEditing] = useState<Category | null>(null);
+  const [name, setName] = useState("");
+  const { busy, error, run, onSubmit } = useAction();
+  const items = book.categories.filter((c) => c.kind === kind);
+  const reset = () => {
+    setEditing(null);
+    setName("");
+  };
+  const used = editing && book.entries.some((e) => e.categoryId === editing.id);
+  return (
+    <Sheet title="Categories" onClose={onClose}>
+      <Choice
+        look="segments" label="Kind" value={kind}
+        options={[{ value: "expense", label: "Expense" }, { value: "income", label: "Income" }]}
+        onChange={(k) => { setKind(k); reset(); }}
+      />
+      <form onSubmit={onSubmit(async () => {
+        await update((b) => saveCategory(b, { name, kind }, editing?.id));
+        reset();
+      })}>
+        <Field label={editing ? `Rename ${editing.name}` : `New ${kind} category`}>
+          {(id) => <input id={id} value={name} maxLength={LIMITS.name} required onChange={(e) => setName(e.target.value)} />}
+        </Field>
+        <ErrorText>{error}</ErrorText>
+        <button className="primary" disabled={busy}>{!editing ? "Add category" : editing.archived ? "Save and show again" : "Save name"}</button>
+        {editing && (
+          <div className="pair">
+            <button type="button" className="quiet" onClick={reset}>Cancel</button>
+            {!editing.archived && (
+              <button type="button" className="quiet danger-text" disabled={busy} onClick={() => void run(async () => {
+                await update((b) => removeCategory(b, editing.id));
+                reset();
+              })}>
+                {used ? "Hide from new entries" : "Delete"}
+              </button>
+            )}
+          </div>
+        )}
+      </form>
+      <div className="rows">
+        {items.map((c) => (
+          <button key={c.id} type="button" className="row" onClick={() => { setEditing(c); setName(c.name); }}>
+            <Tile icon={categoryIcon(c.name)} name={c.name} look={c.kind} />
+            <span className="grow">{c.name}</span>
+            <span className="details">{c.archived ? "Hidden" : "Edit"}</span>
+          </button>
+        ))}
+      </div>
+    </Sheet>
+  );
+}
+
+function ChangePin({ onClose }: { onClose: () => void }) {
+  const { profileId, setPin, toast } = useBook();
+  const [old, setOld] = useState("");
+  const [pin, setNew] = useState("");
+  const [again, setAgain] = useState("");
+  const { busy, error, onSubmit } = useAction();
+  return (
+    <Sheet title="Change PIN" onClose={onClose}>
+      <form onSubmit={onSubmit(async () => {
+        checkNewPin(pin, again);
+        await unlock(profileId, old);
+        await setPin(pin);
+        toast("PIN changed");
+        onClose();
+      })}>
+        <PinField label="Current PIN" value={old} onChange={setOld} />
+        <PinField label="New PIN" isNew value={pin} onChange={setNew} hint="6 to 12 digits" />
+        <PinField label="Repeat the new PIN" isNew value={again} onChange={setAgain} />
+        <ErrorText>{error}</ErrorText>
+        <button className="primary" disabled={busy}>{busy ? "Changing…" : "Change PIN"}</button>
+      </form>
+    </Sheet>
+  );
+}
+
+function Remove({ onClose }: { onClose: () => void }) {
+  const { book, profileId, remove } = useBook();
+  const [pin, setPin] = useState("");
+  const { busy, error, onSubmit } = useAction();
+  return (
+    <Sheet title="Remove my account" onClose={onClose}>
+      <form onSubmit={onSubmit(async () => {
+        if (!pin) throw new BookError("Enter your PIN.");
+        await unlock(profileId, pin);
+        await remove();
+      })}>
+        <p>
+          This deletes {book.entries.length === 1 ? "1 entry" : `${book.entries.length.toLocaleString(locale)} entries`} from this phone for good.{" "}
+          {book.changesSinceBackup > 0
+            ? `${book.changesSinceBackup === 1 ? "1 change is" : `${book.changesSinceBackup.toLocaleString(locale)} changes are`} not in any backup, so back up first if you want to keep your records.`
+            : "Your backup files in your email are not touched."}
+        </p>
+        <PinField label="Your PIN" value={pin} onChange={setPin} />
+        <ErrorText>{error}</ErrorText>
+        <button className="danger" disabled={busy}>Delete from this phone</button>
+      </form>
+    </Sheet>
+  );
+}

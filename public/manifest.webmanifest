@@ -1,0 +1,15 @@
+{
+  "name": "Daybook",
+  "short_name": "Daybook",
+  "description": "Free, open source personal accounting. Your records stay on your phone and in your own email.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0f523d",
+  "theme_color": "#0f523d",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

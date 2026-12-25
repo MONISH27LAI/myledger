@@ -1,0 +1,9 @@
+node_modules
+dist
+*.log
+.DS_Store
+# Never commit anyone's accounts
+daybook-backup-*
+daybook-entries-*
+daybook-report-*
+daybook-charts-*
