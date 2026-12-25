@@ -6,7 +6,9 @@ import { useAutoBackup } from "./AutoBackup";
 import { BackupSheet, placeLabel } from "./BackupSheet";
 import { checkNewPin } from "./Gate";
 import { categoryIcon, Icon, Tile, type IconName } from "./icons";
+import { InstallButton } from "./InstallButton";
 import { Choice, Cover, ErrorText, Field, PinField, Sheet, useAction } from "./parts";
+import { DEVICE } from "./platform";
 import { locale, useBook } from "./store";
 
 type Panel = "backup" | "details" | "categories" | "pin" | "remove";
@@ -45,46 +47,54 @@ export function SettingsPage() {
   return (
     <>
       <Cover title="Settings" />
-      <div className="card rows">
-        {link("backup", "cloud", "Backup", backupState)}
-        {link("details", "person", "Name and email", `${settings.name}, ${settings.email}`)}
-        {link("categories", "tag", "Categories", "Add, rename or hide")}
-        {link("pin", "lock", "Change PIN", "Used to unlock and encrypt your records")}
+      <div className="split even">
+        <div>
+          <div className="card rows">
+            {link("backup", "cloud", "Backup", backupState)}
+            {link("details", "person", "Name and email", `${settings.name}, ${settings.email}`)}
+            {link("categories", "tag", "Categories", "Add, rename or hide")}
+            {link("pin", "lock", "Change PIN", "Used to unlock and encrypt your records")}
+          </div>
+          <InstallButton look="secondary wide" />
+        </div>
+        <div>
+          <div className="card">
+            <Field label="Week starts on">
+              {(id) => (
+                <select id={id} value={settings.weekStart} onChange={(e) => void run(() => update((b) => saveSettings(b, { weekStart: Number(e.target.value) })))}>
+                  <option value={1}>Monday</option><option value={0}>Sunday</option><option value={6}>Saturday</option>
+                </select>
+              )}
+            </Field>
+            <Field label="Year starts in" hint="Choose April for an April to March financial year.">
+              {(id) => (
+                <select id={id} value={settings.yearStartMonth} onChange={(e) => void run(() => update((b) => saveSettings(b, { yearStartMonth: Number(e.target.value) })))}>
+                  {MONTHS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+                </select>
+              )}
+            </Field>
+            <Field label="Lock when not used for">
+              {(id) => (
+                <select id={id} value={settings.autoLockMinutes} onChange={(e) => void run(() => update((b) => saveSettings(b, { autoLockMinutes: Number(e.target.value) })))}>
+                  <option value={1}>1 minute</option><option value={5}>5 minutes</option><option value={15}>15 minutes</option>
+                </select>
+              )}
+            </Field>
+            <ErrorText>{error}</ErrorText>
+          </div>
+          <button type="button" className="secondary wide" onClick={lock}>Lock now</button>
+          <p className="hint">
+            To let someone else use this {DEVICE}, lock the app and choose Add another person. Each phone or computer keeps its own
+            records, and they do not update each other. To move yours, make a backup here, then choose Restore from a backup there.
+          </p>
+          <button type="button" className="quiet danger-text" onClick={() => setPanel("remove")}>Remove my account from this {DEVICE}</button>
+          <p className="hint">
+            MyLedger is free, open source software under the MIT licence, with no adverts and no tracking. Your records are encrypted on
+            this {DEVICE}. They leave it only for the backup place you choose, or when you send them.{" "}
+            <a href="./privacy/">Privacy policy</a>
+          </p>
+        </div>
       </div>
-      <div className="card">
-        <Field label="Week starts on">
-          {(id) => (
-            <select id={id} value={settings.weekStart} onChange={(e) => void run(() => update((b) => saveSettings(b, { weekStart: Number(e.target.value) })))}>
-              <option value={1}>Monday</option><option value={0}>Sunday</option><option value={6}>Saturday</option>
-            </select>
-          )}
-        </Field>
-        <Field label="Year starts in" hint="Choose April for an April to March financial year.">
-          {(id) => (
-            <select id={id} value={settings.yearStartMonth} onChange={(e) => void run(() => update((b) => saveSettings(b, { yearStartMonth: Number(e.target.value) })))}>
-              {MONTHS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
-            </select>
-          )}
-        </Field>
-        <Field label="Lock when not used for">
-          {(id) => (
-            <select id={id} value={settings.autoLockMinutes} onChange={(e) => void run(() => update((b) => saveSettings(b, { autoLockMinutes: Number(e.target.value) })))}>
-              <option value={1}>1 minute</option><option value={5}>5 minutes</option><option value={15}>15 minutes</option>
-            </select>
-          )}
-        </Field>
-        <ErrorText>{error}</ErrorText>
-      </div>
-      <button type="button" className="secondary wide" onClick={lock}>Lock now</button>
-      <p className="hint">
-        To let someone else use this phone, lock the app and choose Add another person. To restore a backup, lock it and choose Restore from a backup.
-      </p>
-      <button type="button" className="quiet danger-text" onClick={() => setPanel("remove")}>Remove my account from this phone</button>
-      <p className="hint">
-        MyLedger is free, open source software under the MIT licence, with no adverts and no tracking. Your records are encrypted on
-        this phone. They leave it only for the backup place you choose, or when you send them.{" "}
-        <a href="./privacy/">Privacy policy</a>
-      </p>
 
       {panel === "backup" && <BackupSheet onClose={close} />}
       {panel === "details" && <Details onClose={close} />}
@@ -212,14 +222,14 @@ function Remove({ onClose }: { onClose: () => void }) {
         await remove();
       })}>
         <p>
-          This deletes {book.entries.length === 1 ? "1 entry" : `${book.entries.length.toLocaleString(locale)} entries`} from this phone for good.{" "}
+          This deletes {book.entries.length === 1 ? "1 entry" : `${book.entries.length.toLocaleString(locale)} entries`} from this {DEVICE} for good.{" "}
           {book.changesSinceBackup > 0
             ? `${book.changesSinceBackup === 1 ? "1 change is" : `${book.changesSinceBackup.toLocaleString(locale)} changes are`} not in any backup, so back up first if you want to keep your records.`
             : "Your backups are not touched."}
         </p>
         <PinField label="Your PIN" value={pin} onChange={setPin} />
         <ErrorText>{error}</ErrorText>
-        <button className="danger" disabled={busy}>Delete from this phone</button>
+        <button className="danger" disabled={busy}>Delete from this {DEVICE}</button>
       </form>
     </Sheet>
   );

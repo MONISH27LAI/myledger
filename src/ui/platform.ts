@@ -7,9 +7,43 @@ export const isIOS =
 
 export const isPhone = isIOS || /Android/.test(ua);
 
+/** What people call the thing in front of them. Android tablets leave out "Mobile". */
+export const DEVICE = !isPhone ? "computer" : /iPhone|iPod|Android.*Mobile/.test(ua) ? "phone" : "tablet";
+
 export const isInstalled =
   matchMedia("(display-mode: standalone)").matches ||
   (navigator as { standalone?: boolean }).standalone === true;
+
+interface InstallEvent extends Event {
+  prompt(): Promise<unknown>;
+}
+let offer: InstallEvent | null = null;
+const watchers = new Set<() => void>();
+function setOffer(next: InstallEvent | null) {
+  offer = next;
+  for (const changed of watchers) changed();
+}
+// The browser may offer before anything is on screen, so this listens from the start.
+addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault();
+  setOffer(event as InstallEvent);
+});
+addEventListener("appinstalled", () => setOffer(null));
+
+export const installOffer = {
+  get: () => offer,
+  subscribe(changed: () => void) {
+    watchers.add(changed);
+    return () => void watchers.delete(changed);
+  },
+};
+
+/** An offer works once. The browser makes a new one if the person says no. */
+export async function install(): Promise<void> {
+  const accepted = offer;
+  setOffer(null);
+  await accepted?.prompt();
+}
 
 /** Encryption and offline use need HTTPS (or localhost while developing). */
 export const isSecure = window.isSecureContext && Boolean(crypto.subtle);

@@ -1,6 +1,6 @@
 # MyLedger
 
-Free, open source personal accounting for iPhone. Record what you spend and earn, see it by day, week, month or
+Free, open source personal accounting for iPhone, Android and computers. Record what you spend and earn, see it by day, week, month or
 year, and keep a copy of everything wherever you choose.
 
 There is no sign-up, no adverts and no tracking, and nobody but you holds your records.
@@ -17,14 +17,20 @@ There is no sign-up, no adverts and no tracking, and nobody but you holds your r
 - **Backup:** each person chooses where theirs go: a phone, PC or cloud drive folder, their own server, or email. Nothing is
   chosen for them, and they can change it at any time.
 - **Email:** any report opens as a text email addressed to you. A picture of the charts with a spreadsheet goes through the
-  iPhone's share sheet.
+  phone's share sheet, or is saved on a computer.
 - **Several people:** each person has a separate, encrypted book with their own PIN and email, on a shared phone or on
   their own.
 - **Offline:** everything works without a connection once the app is installed.
 
-## Put it on an iPhone
+## Put it on a phone or computer
 
-MyLedger is a web app that installs from Safari, so it needs no App Store account.
+MyLedger is a web app, so it needs no app store account. Each device keeps its own records, and they do not update each
+other. To move yours, make a backup on one and choose **Restore from a backup** on the other.
+
+**Android, Windows, Mac and Linux:** open the app's address in Chrome or Edge and press **Install on this phone** or
+**Install on this computer**, on the first screen or in Settings. It also works in a browser tab without installing.
+
+**iPhone and iPad:**
 
 1. Open the app's address in Safari.
 2. Tap **Share**, which newer versions of Safari keep in the page menu, then **Add to Home Screen**. Leave **Open as Web
@@ -32,19 +38,19 @@ MyLedger is a web app that installs from Safari, so it needs no App Store accoun
 3. Open MyLedger from its new icon and create your account **there**. An iPhone keeps Safari and Home Screen apps apart,
    so records made in Safari do not appear in the installed app.
 
-It needs iOS 16.4 or later.
+An iPhone or iPad needs version 16.4 or later.
 
 ## How your data is kept
 
-- Records are stored only on the phone, encrypted with AES-256. The key is made from the PIN (PBKDF2, 600,000 rounds).
+- Records are stored only on the device, encrypted with AES-256. The key is made from the PIN (PBKDF2, 600,000 rounds).
   The person's name is the only part readable without the PIN.
 - The PIN cannot be reset. A backup is the way back in, so save one regularly. The app reminds you when changes exist only
-  on the phone.
+  on the device.
 - Reports, spreadsheets and ordinary backups are readable by anyone who can open the place you keep them. You can protect
   a backup with a password.
-- A PIN keeps out other people who use the phone. A short PIN is not strong enough to stop an expert who has copied the
-  phone's storage, so keep the phone's own passcode on.
-- Removing the app from the Home Screen deletes its records.
+- A PIN keeps out other people who use the device. A short PIN is not strong enough to stop an expert who has copied its
+  storage, so keep the device's own passcode or password on.
+- Removing the app from an iPhone's Home Screen deletes its records. So does clearing the browser's data for this site.
 
 ## Where backups go
 

@@ -3,11 +3,13 @@ import { BookError, createBook, LIMITS, planBackup, type BackupPlace, type Book 
 import { currencyList, guessCurrency } from "../core/money";
 import { PasswordNeededError, readBackup } from "../storage/backup";
 import { checkPin, createProfile, listProfiles, removeProfile, unlock, type ProfileInfo, type Session } from "../storage/profiles";
+import { goFirst, goInside, useBack } from "./back";
 import { PlaceChoice, PlaceHint } from "./BackupSheet";
 import { Icon } from "./icons";
+import { InstallButton } from "./InstallButton";
 import { OpeningBook, shouldOpen } from "./OpeningBook";
 import { ErrorText, Field, PinField, useAction } from "./parts";
-import { isInstalled, isIOS, isSecure, keepStorage } from "./platform";
+import { DEVICE, isInstalled, isIOS, isSecure, keepStorage } from "./platform";
 import { locale } from "./store";
 
 type OnOpen = (session: Session, book: Book) => void;
@@ -21,17 +23,26 @@ type View =
 export function Gate({ notice, onOpen }: { notice: string; onOpen: OnOpen }) {
   const [profiles, setProfiles] = useState<ProfileInfo[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const [view, setView] = useState<View>({ name: "list" });
+  const [view, showView] = useState<View>({ name: "list" });
   const [useSafari, setUseSafari] = useState(false);
   const [opening, setOpening] = useState(shouldOpen);
   const refresh = () => listProfiles().then(setProfiles, () => setFailed(true));
   useEffect(() => {
     if (isSecure) void refresh();
   }, []);
-  const toList = () => {
+  const showList = () => {
     void refresh();
-    setView({ name: "list" });
+    showView({ name: "list" });
   };
+  const toList = () => {
+    showList();
+    goFirst();
+  };
+  const setView = (next: View) => {
+    goInside();
+    showView(next);
+  };
+  useBack(showList);
 
   return (
     // Any tap ends the opening at once, so it never makes anyone wait.
@@ -44,7 +55,7 @@ export function Gate({ notice, onOpen }: { notice: string; onOpen: OnOpen }) {
         <h1><span className="total">MyLedger</span></h1>
       </header>
       {!isSecure ? (
-        <p className="card">Open MyLedger from its https:// address. Your phone only allows encrypted storage on secure pages.</p>
+        <p className="card">Open MyLedger from its https:// address. Browsers only allow encrypted storage on secure pages.</p>
       ) : failed ? (
         <p className="card">This browser is not letting MyLedger store records. Turn off private browsing and open it again.</p>
       ) : !profiles ? null : isIOS && !isInstalled && !useSafari ? (
@@ -72,6 +83,7 @@ export function Gate({ notice, onOpen }: { notice: string; onOpen: OnOpen }) {
             {profiles.length ? "Add another person" : "Create your account"}
           </button>
           <button type="button" className="quiet" onClick={() => setView({ name: "restore" })}>Restore from a backup</button>
+          <InstallButton look="quiet" />
         </>
       ) : view.name === "create" ? (
         <Create onOpen={onOpen} onBack={toList} />
@@ -97,7 +109,7 @@ function InstallFirst({ onSkip, hasProfiles }: { onSkip: () => void; hasProfiles
         <li><img src="./icon-192.png" alt="" width="24" height="24" /><span>Open MyLedger from its new icon and create your account there.</span></li>
       </ol>
       <p className="hint">
-        An iPhone keeps Safari and Home Screen apps apart, so records made here in Safari will not appear in the
+        An iPhone or iPad keeps Safari and Home Screen apps apart, so records made here in Safari will not appear in the
         installed app. Safari can also clear them if you do not visit for 7 days.
       </p>
       <button type="button" className="quiet" onClick={onSkip}>
@@ -217,7 +229,7 @@ function Forgot({ profile, onBack, onRestore }: { profile: ProfileInfo; onBack: 
           {(id) => <input id={id} value={typed} autoComplete="off" onChange={(e) => setTyped(e.target.value)} />}
         </Field>
         <ErrorText>{error}</ErrorText>
-        <button className="danger" disabled={busy || !typed}>Remove from this phone</button>
+        <button className="danger" disabled={busy || !typed}>Remove from this {DEVICE}</button>
       </form>
       <button type="button" className="quiet" onClick={onBack}>Back</button>
     </section>
@@ -267,7 +279,7 @@ function Restore({ onOpen, onBack }: { onOpen: OnOpen; onBack: () => void }) {
             Found {book.settings.name}'s book with {book.entries.length.toLocaleString(locale)}{" "}
             {book.entries.length === 1 ? "entry" : "entries"}
             {book.lastBackupAt && `, backed up on ${new Date(book.lastBackupAt).toLocaleDateString(locale, { dateStyle: "medium" })}`}.
-            Choose a PIN for it on this phone.
+            Choose a PIN for it on this {DEVICE}.
           </p>
           <NewPin pin={pin} again={again} onPin={setPin} onAgain={setAgain} />
         </>

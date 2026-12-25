@@ -81,43 +81,49 @@ export function Entries({ onAdd }: { onAdd: () => void }) {
         <div><dt>Earned in {monthName}</dt><dd><Money minor={totals.income} currency={currency} /></dd></div>
       </dl>
 
-      <BackupNotice onOpen={() => setBackingUp(true)} />
+      <div className="split">
+        <div className="aside">
+          <BackupNotice onOpen={() => setBackingUp(true)} />
 
-      {week.some((day) => day.expense > 0) && (
-        <section className="card">
-          <h2>Spent in the last 7 days</h2>
-          <BarChart label="Spending in the last 7 days, bar chart" slots={week} series={["expense"]} currency={currency} />
-        </section>
-      )}
-
-      {book.entries.length === 0 ? (
-        <section className="empty">
-          <p>Your entries will be listed here, newest first.</p>
-          <button type="button" className="primary" onClick={onAdd}>Add your first entry</button>
-        </section>
-      ) : (
-        <>
-          <div className="search">
-            <Icon name="search" />
-            <input
-              type="search" aria-label="Search entries" placeholder="Search entries"
-              value={query} onChange={(e) => { setQuery(e.target.value); setLimit(PAGE); }}
-            />
-          </div>
-          {!found.length && <p className="empty">Nothing matches "{query}".</p>}
-          {days.map(([date, entries]) => (
-            <section key={date} className="day">
-              <h2>{dayTitle(date, now)}</h2>
-              <div className="rows card">
-                {entries.map((e) => <EntryRow key={e.id} entry={e} onClick={() => setEditing(e)} />)}
-              </div>
+          {week.some((day) => day.expense > 0) && (
+            <section className="card">
+              <h2>Spent in the last 7 days</h2>
+              <BarChart label="Spending in the last 7 days, bar chart" slots={week} series={["expense"]} currency={currency} />
             </section>
-          ))}
-          {found.length > limit && (
-            <button type="button" className="secondary wide" onClick={() => setLimit(limit + PAGE)}>Show older entries</button>
           )}
-        </>
-      )}
+        </div>
+
+        <div>
+          {book.entries.length === 0 ? (
+            <section className="empty">
+              <p>Your entries will be listed here, newest first.</p>
+              <button type="button" className="primary" onClick={onAdd}>Add your first entry</button>
+            </section>
+          ) : (
+            <>
+              <div className="search">
+                <Icon name="search" />
+                <input
+                  type="search" aria-label="Search entries" placeholder="Search entries"
+                  value={query} onChange={(e) => { setQuery(e.target.value); setLimit(PAGE); }}
+                />
+              </div>
+              {!found.length && <p className="empty">Nothing matches "{query}".</p>}
+              {days.map(([date, entries]) => (
+                <section key={date} className="day">
+                  <h2>{dayTitle(date, now)}</h2>
+                  <div className="rows card">
+                    {entries.map((e) => <EntryRow key={e.id} entry={e} onClick={() => setEditing(e)} />)}
+                  </div>
+                </section>
+              ))}
+              {found.length > limit && (
+                <button type="button" className="secondary wide" onClick={() => setLimit(limit + PAGE)}>Show older entries</button>
+              )}
+            </>
+          )}
+        </div>
+      </div>
       {editing && <EntryForm entry={editing} onClose={() => setEditing(null)} />}
       {backingUp && <BackupSheet onClose={() => setBackingUp(false)} />}
     </>

@@ -93,9 +93,25 @@ function png(width, height, at, clear = false) {
   ]);
 }
 
-for (const [name, size] of [["apple-touch-icon", 180], ["icon-192", 192], ["icon-512", 512]]) {
+/** Computers show an icon exactly as it is, so theirs has its own rounded corners. */
+const CORNER = 22;
+function inRoundedSquare(x, y) {
+  const dx = Math.max(CORNER - x, x - (100 - CORNER), 0);
+  const dy = Math.max(CORNER - y, y - (100 - CORNER), 0);
+  return Math.hypot(dx, dy) <= CORNER;
+}
+
+/** Android may cut an icon to a circle 80 across, so its book is drawn smaller. */
+const SMALLER = 0.86;
+
+const FULL = colourAt;
+const ROUNDED = (x, y) => (inRoundedSquare(x, y) ? colourAt(x, y) : null);
+const CUTTABLE = (x, y) => colourAt(50 + (x - 50) / SMALLER, 50 + (y - 50) / SMALLER);
+for (const [name, size, at] of [
+  ["apple-touch-icon", 180, FULL], ["icon-192", 192, ROUNDED], ["icon-512", 512, ROUNDED], ["icon-maskable-512", 512, CUTTABLE],
+]) {
   const scale = 100 / size;
-  writeFileSync(new URL(`../public/${name}.png`, import.meta.url), png(size, size, (x, y) => colourAt(x * scale, y * scale)));
+  writeFileSync(new URL(`../public/${name}.png`, import.meta.url), png(size, size, (x, y) => at(x * scale, y * scale), at === ROUNDED));
 }
 
 const FAN_WIDTH = 900;

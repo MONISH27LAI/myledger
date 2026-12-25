@@ -17,7 +17,7 @@ export function Accounts() {
   const hidden = book.accounts.filter((a) => a.archived);
 
   const rows = (accounts: Account[]) => (
-    <div className="card rows">
+    <div className="card rows accounts">
       {accounts.map((a) => (
         <button key={a.id} type="button" className="row" onClick={() => setEditing(a)}>
           <Tile icon={ACCOUNT_ICONS[a.kind]} />

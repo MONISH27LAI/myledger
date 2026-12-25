@@ -7,7 +7,7 @@ import { checkServer } from "../storage/destinations";
 import { useAutoBackup } from "./AutoBackup";
 import type { IconName } from "./icons";
 import { Choice, ErrorText, Field, Sheet, useAction } from "./parts";
-import { backupFile, canChooseFolder, canShare, csvFile, isIOS, isPhone, saveFiles, sendFiles } from "./platform";
+import { backupFile, canChooseFolder, canShare, csvFile, DEVICE, isIOS, isPhone, saveFiles, sendFiles } from "./platform";
 import { locale, useBook } from "./store";
 
 const PLACES: { value: BackupPlace; label: string; icon: IconName }[] = [
@@ -20,7 +20,7 @@ export const placeLabel = (to: BackupPlace) => PLACES.find((p) => p.value === to
 
 const PLACE_HINTS: Record<BackupPlace, string> = {
   file: isIOS
-    ? "You pick the folder: this iPhone, iCloud Drive, or another app in Files such as Google Drive. It takes a tap each time."
+    ? `You pick the folder: this ${DEVICE}, iCloud Drive, or another app in Files such as Google Drive. It takes a tap each time.`
     : "You save the file and keep it where you like. It takes a tap each time.",
   server: "For people who run their own server. Backups then happen by themselves. You connect it after this.",
   email: "You send it to your own address. It takes a tap each time.",
@@ -45,7 +45,7 @@ export function BackupSheet({ onClose }: { onClose: () => void }) {
   return (
     <Sheet title="Backup" onClose={onClose}>
       <p>
-        A backup holds every entry, account and category. It can bring everything back if you lose this phone or forget your PIN.
+        A backup holds every entry, account and category. It can bring everything back if you lose this {DEVICE} or forget your PIN.
       </p>
       <PlaceChoice value={to} onChange={(place) => void run(() => update((b) => planBackup(b, { to: place })))} />
       <ErrorText>{error}</ErrorText>
@@ -211,7 +211,7 @@ function SendFiles({ to, onClose }: { to: "file" | "email"; onClose: () => void 
             {to === "file"
               ? shares
                 ? isIOS
-                  ? "Next, choose Save to Files and pick the folder: this iPhone, iCloud Drive, or another app such as Google Drive if you use it."
+                  ? `Next, choose Save to Files and pick the folder: this ${DEVICE}, iCloud Drive, or another app such as Google Drive if you use it.`
                   : "Next, choose the app or folder to keep them in."
                 : canChooseFolder
                   ? "Next, choose the folder for each file."
@@ -232,7 +232,7 @@ function SendFiles({ to, onClose }: { to: "file" | "email"; onClose: () => void 
               if (result === "cancelled") return;
               await update((b) => markBackedUp(b, at, changes));
               if (result === "saved" && to === "email") return setSaved(true);
-              toast(result === "saved" ? "Backup files saved" : "Backup handed to your phone's share sheet");
+              toast(result === "saved" ? "Backup files saved" : `Backup handed to your ${DEVICE}'s share sheet`);
               onClose();
             })}
           >
@@ -278,7 +278,7 @@ export function BackupNotice({ onOpen }: { onOpen: () => void }) {
       <p>
         <strong>{waiting === 1 ? "1 change is" : `${waiting.toLocaleString(locale)} changes are`} not backed up yet</strong>
         <span className="hint">
-          Saved on this phone, but if you lose it or forget your PIN, {waiting === 1 ? "that change is" : "those changes are"} gone.
+          Saved on this {DEVICE}, but if you lose it or forget your PIN, {waiting === 1 ? "that change is" : "those changes are"} gone.
         </span>
       </p>
       <button type="button" className="secondary" onClick={onOpen}>

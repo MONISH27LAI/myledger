@@ -89,7 +89,7 @@ export async function unlock(
 ): Promise<{ session: Session; book: Book }> {
   const database = await db();
   const record = await database.get("profiles", id);
-  if (!record) throw new BookError("This account is no longer on this phone.");
+  if (!record) throw new BookError("This account is no longer on this device.");
   if (record.retryAt > now) {
     const seconds = Math.ceil((record.retryAt - now) / 1000);
     throw new BookError(`Too many wrong tries. Wait ${seconds} seconds.`);
@@ -147,7 +147,7 @@ async function replace(session: Session, name: string, sealed: Partial<Sealed>):
     throw new ConflictError(
       record
         ? "This account was changed in another window. Unlock it again to see the latest entries."
-        : "This account is no longer on this phone.",
+        : "This account is no longer on this device.",
     );
   }
   const revision = record.revision + 1;

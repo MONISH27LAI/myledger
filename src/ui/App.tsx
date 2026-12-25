@@ -3,15 +3,17 @@ import type { Book } from "../core/book";
 import { changePin, ConflictError, removeProfile, saveBook, type Session } from "../storage/profiles";
 import { Accounts } from "./Accounts";
 import { AutoBackup } from "./AutoBackup";
+import { goFirst, goInside, useBack } from "./back";
 import { CirclingBooks } from "./CirclingBooks";
 import { Entries } from "./Entries";
 import { EntryForm } from "./EntryForm";
+import fan from "./fan.png";
 import { Gate } from "./Gate";
 import { Icon } from "./icons";
-import { wantsMotion } from "./platform";
+import { DEVICE, wantsMotion } from "./platform";
 import { Reports } from "./Reports";
 import { SettingsPage } from "./SettingsPage";
-import { BookContext, type OpenBook } from "./store";
+import { BookContext, useBook, type OpenBook } from "./store";
 
 interface Opened {
   session: Session;
@@ -42,6 +44,7 @@ export function App() {
   const lock = useCallback((why = "") => {
     setNotice(why);
     show(null);
+    goFirst();
   }, [show]);
 
   /** Saves run one at a time, each starting from the result of the one before. */
@@ -106,7 +109,7 @@ export function App() {
         remove: async () => {
           await queue.current;
           await removeProfile(opened.session.id);
-          lock(`${opened.book.settings.name}'s account was removed from this phone.`);
+          lock(`${opened.book.settings.name}'s account was removed from this ${DEVICE}.`);
         },
         toast: setToast,
       },
@@ -120,6 +123,7 @@ export function App() {
         onOpen={(session, book) => {
           setCircling(wantsMotion() ? { from: document.querySelector(".book")?.getBoundingClientRect() ?? null } : null);
           show({ session, book });
+          goFirst();
         }}
       />
     );
@@ -136,12 +140,19 @@ export function App() {
 }
 
 function Main() {
+  const { lock } = useBook();
   const [tab, setTab] = useState<Tab>("entries");
   const [adding, setAdding] = useState(false);
-  const go = (next: Tab) => {
+  const open = (next: Tab) => {
     setTab(next);
     scrollTo(0, 0);
   };
+  const go = (next: Tab) => {
+    if (next === "entries") goFirst();
+    else goInside();
+    open(next);
+  };
+  useBack(() => open("entries"));
   const button = ([id, label]: (typeof TABS)[number]) => (
     <button key={id} type="button" aria-current={tab === id ? "page" : undefined} onClick={() => go(id)}>
       <Icon name={id} />
@@ -150,19 +161,20 @@ function Main() {
   );
   return (
     <>
+      <nav className="tabs" aria-label="Main">
+        <p className="wordmark"><img src={fan} alt="" width="900" height="450" />MyLedger</p>
+        <button type="button" className="add" onClick={() => setAdding(true)}>
+          <Icon name="plus" /><span>New entry</span>
+        </button>
+        {TABS.map(button)}
+        <button type="button" className="lock" onClick={lock}><Icon name="lock" />Lock</button>
+      </nav>
       <main>
         {tab === "entries" && <Entries onAdd={() => setAdding(true)} />}
         {tab === "reports" && <Reports />}
         {tab === "accounts" && <Accounts />}
         {tab === "settings" && <SettingsPage />}
       </main>
-      <nav className="tabs" aria-label="Main">
-        {TABS.slice(0, 2).map(button)}
-        <button type="button" className="add" aria-label="Add entry" onClick={() => setAdding(true)}>
-          <Icon name="plus" />
-        </button>
-        {TABS.slice(2).map(button)}
-      </nav>
       {adding && <EntryForm onClose={() => setAdding(false)} />}
     </>
   );

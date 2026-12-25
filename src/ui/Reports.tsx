@@ -71,84 +71,90 @@ export function Reports() {
         {!isCurrent && <button type="button" className="quiet" onClick={() => setAnchor(now)}>Back to this {kind}</button>}
       </Cover>
 
-      <table className="card statement">
-        <caption className="sr-only">Summary for {periodLabel(period, locale)}</caption>
-        <tbody>
-          <tr><th scope="row">Opening balance</th><td><Money minor={report.opening} currency={currency} /></td></tr>
-          <tr><th scope="row">Income</th><td><Money minor={report.income} currency={currency} signed /></td></tr>
-          <tr><th scope="row">Expenses</th><td><Money minor={-report.expense} currency={currency} /></td></tr>
-          <tr className="closing"><th scope="row">Closing balance</th><td><span className="total"><Money minor={report.closing} currency={currency} /></span></td></tr>
-        </tbody>
-      </table>
-      {(report.income > 0 || report.expense > 0) && (
-        <p className="net">
-          {report.net === 0
-            ? "Income and expenses were equal."
-            : `You ${report.net > 0 ? "kept" : "spent"} ${formatMoney(Math.abs(report.net), currency, locale)} ${report.net > 0 ? "of what came in" : "more than came in"}.`}
-        </p>
-      )}
+      <div className="split">
+        <div className="aside">
+          <table className="card statement">
+            <caption className="sr-only">Summary for {periodLabel(period, locale)}</caption>
+            <tbody>
+              <tr><th scope="row">Opening balance</th><td><Money minor={report.opening} currency={currency} /></td></tr>
+              <tr><th scope="row">Income</th><td><Money minor={report.income} currency={currency} signed /></td></tr>
+              <tr><th scope="row">Expenses</th><td><Money minor={-report.expense} currency={currency} /></td></tr>
+              <tr className="closing"><th scope="row">Closing balance</th><td><span className="total"><Money minor={report.closing} currency={currency} /></span></td></tr>
+            </tbody>
+          </table>
+          {(report.income > 0 || report.expense > 0) && (
+            <p className="net">
+              {report.net === 0
+                ? "Income and expenses were equal."
+                : `You ${report.net > 0 ? "kept" : "spent"} ${formatMoney(Math.abs(report.net), currency, locale)} ${report.net > 0 ? "of what came in" : "more than came in"}.`}
+            </p>
+          )}
 
-      {report.entries.length > 0 && (
-        <section className="actions">
-          <a className="button primary" href={mail.url}>Email as text</a>
-          <button
-            type="button" className="secondary" disabled={busy || !picture}
-            onClick={() => void run(async () => {
-              const file = csvFile(`myledger-report-${kind}-${period.start}`, entriesToCsv(book, report.entries));
-              const result = await sendFiles([picture!, file], mail.subject);
-              if (result === "saved") toast("Chart picture and spreadsheet saved");
-            })}
-          >
-            Send with charts
-          </button>
-          <p className="hint">
-            {mail.omitted > 0 && `The text email has room for ${report.entries.length - mail.omitted} of ${report.entries.length} entries. `}
-            Send with charts attaches a picture of the charts and a spreadsheet of every entry.
-          </p>
-          <ErrorText>{error}</ErrorText>
-        </section>
-      )}
-
-      {!report.entries.length ? (
-        <p className="empty">No entries in this {kind}.</p>
-      ) : (
-        <>
-          {hasBars && (
-            <section className="card">
-              <h3>{bars.title}</h3>
-              <BarChart
-                key={`${kind}${period.start}`} label={`${bars.title}, bar chart`}
-                slots={bars.slots} series={["income", "expense"]} currency={currency}
-              />
+          {report.entries.length > 0 && (
+            <section className="actions">
+              <a className="button primary" href={mail.url}>Email as text</a>
+              <button
+                type="button" className="secondary" disabled={busy || !picture}
+                onClick={() => void run(async () => {
+                  const file = csvFile(`myledger-report-${kind}-${period.start}`, entriesToCsv(book, report.entries));
+                  const result = await sendFiles([picture!, file], mail.subject);
+                  if (result === "saved") toast("Chart picture and spreadsheet saved");
+                })}
+              >
+                Send with charts
+              </button>
+              <p className="hint">
+                {mail.omitted > 0 && `The text email has room for ${report.entries.length - mail.omitted} of ${report.entries.length} entries. `}
+                Send with charts attaches a picture of the charts and a spreadsheet of every entry.
+              </p>
+              <ErrorText>{error}</ErrorText>
             </section>
           )}
-          {points.length > 1 && (
-            <section className="card">
-              <h3>Balance</h3>
-              <BalanceChart key={`${kind}${period.start}`} points={points} slots={report.slots} period={period} currency={currency} />
-            </section>
+        </div>
+
+        <div>
+          {!report.entries.length ? (
+            <p className="empty">No entries in this {kind}.</p>
+          ) : (
+            <>
+              {hasBars && (
+                <section className="card">
+                  <h3>{bars.title}</h3>
+                  <BarChart
+                    key={`${kind}${period.start}`} label={`${bars.title}, bar chart`}
+                    slots={bars.slots} series={["income", "expense"]} currency={currency}
+                  />
+                </section>
+              )}
+              {points.length > 1 && (
+                <section className="card">
+                  <h3>Balance</h3>
+                  <BalanceChart key={`${kind}${period.start}`} points={points} slots={report.slots} period={period} currency={currency} />
+                </section>
+              )}
+              <Breakdown title="Where it went" kind="expense" items={report.expenses} currency={currency} />
+              <Breakdown title="Where it came from" kind="income" items={report.incomes} currency={currency} />
+              <section className="card scroll">
+                <h3>Accounts</h3>
+                <table>
+                  <thead><tr><th scope="col">Account</th><th scope="col">In</th><th scope="col">Out</th><th scope="col">Closing</th></tr></thead>
+                  <tbody>
+                    {report.accounts.map((a) => (
+                      <tr key={a.id}>
+                        <th scope="row">{a.name}</th>
+                        <td><Money minor={a.moneyIn} currency={currency} /></td>
+                        <td><Money minor={a.moneyOut} currency={currency} /></td>
+                        <td><Money minor={a.closing} currency={currency} /></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </section>
+              <Ledger entries={report.entries} onEdit={setEditing} />
+            </>
           )}
-          <Breakdown title="Where it went" kind="expense" items={report.expenses} currency={currency} />
-          <Breakdown title="Where it came from" kind="income" items={report.incomes} currency={currency} />
-          <section className="card scroll">
-            <h3>Accounts</h3>
-            <table>
-              <thead><tr><th scope="col">Account</th><th scope="col">In</th><th scope="col">Out</th><th scope="col">Closing</th></tr></thead>
-              <tbody>
-                {report.accounts.map((a) => (
-                  <tr key={a.id}>
-                    <th scope="row">{a.name}</th>
-                    <td><Money minor={a.moneyIn} currency={currency} /></td>
-                    <td><Money minor={a.moneyOut} currency={currency} /></td>
-                    <td><Money minor={a.closing} currency={currency} /></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </section>
-          <Ledger entries={report.entries} onEdit={setEditing} />
-        </>
-      )}
+        </div>
+      </div>
       {editing && <EntryForm entry={editing} onClose={() => setEditing(null)} />}
     </>
   );

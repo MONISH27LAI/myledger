@@ -156,6 +156,8 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
         e.preventDefault();
         onClose();
       }}
+      // Pressing Back or Escape twice in a row closes it without asking first.
+      onClose={() => !ref.current?.open && onClose()}
     >
       <header>
         <h2 id={titleId}>{title}</h2>

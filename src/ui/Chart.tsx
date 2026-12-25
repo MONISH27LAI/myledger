@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { formatDate, type Period } from "../core/dates";
-import { formatCompact, formatMoney } from "../core/money";
+import { currencyDecimals, formatCompact, formatMoney } from "../core/money";
 import type { BalancePoint, SlotTotal } from "../core/reports";
 import { niceTicks } from "../core/scale";
 import { columnPath, linePath } from "./shapes";
@@ -118,6 +118,9 @@ export function BarChart({ label, slots, currency, series }: {
   series: ("income" | "expense")[];
 }) {
   const max = Math.max(...slots.flatMap((s) => series.map((k) => s[k])));
+  const unit = 10 ** currencyDecimals(currency);
+  // From a hundred up, the label drops the small change. The tooltip and the table keep it.
+  const shownMax = max >= 100 * unit ? Math.round(max / unit) * unit : max;
   const read = (s: SlotTotal) => ({ title: s.title, values: series.map((k) => s[k]) });
   const peak = series.length === 1 ? slots.findIndex((s) => s[series[0]!] === max) : -1;
   return (
@@ -134,7 +137,7 @@ export function BarChart({ label, slots, currency, series }: {
               <path key={k} className={k} d={columnPath(x(i) + start + n * (bar + gap), y(s[k]), bar, y(0) - y(s[k]))} />
             ))}
             {i === peak && active === null && (
-              <text className="value" x={x(i)} y={y(max) - 5} textAnchor="middle">{formatCompact(max, currency, locale)}</text>
+              <text className="value" x={x(i)} y={y(max) - 5} textAnchor="middle">{formatCompact(shownMax, currency, locale)}</text>
             )}
           </g>
         ));
