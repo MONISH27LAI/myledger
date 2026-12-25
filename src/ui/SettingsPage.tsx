@@ -8,7 +8,7 @@ import { checkNewPin } from "./Gate";
 import { categoryIcon, Icon, Tile, type IconName } from "./icons";
 import { InstallButton } from "./InstallButton";
 import { Choice, Cover, ErrorText, Field, PinField, Sheet, useAction } from "./parts";
-import { DEVICE } from "./platform";
+import { DEVICE, shareApp } from "./platform";
 import { locale, useBook } from "./store";
 
 type Panel = "backup" | "details" | "categories" | "pin" | "remove";
@@ -21,7 +21,7 @@ const MONTHS = Array.from({ length: 12 }, (_, i) => ({
 const list = (names: string[]) => new Intl.ListFormat("en", { type: "conjunction" }).format(names);
 
 export function SettingsPage() {
-  const { book, update, lock } = useBook();
+  const { book, update, lock, toast } = useBook();
   const { settings } = book;
   const [panel, setPanel] = useState<Panel | null>(null);
   const { error, run } = useAction();
@@ -64,6 +64,12 @@ export function SettingsPage() {
             {link("pin", "lock", "Change PIN", "Used to unlock and encrypt your records")}
           </div>
           <InstallButton look="secondary wide" />
+          <button type="button" className="secondary wide" onClick={() => void shareApp().then(
+            (how) => how === "copied" && toast("Address copied. Paste it to a friend"),
+            () => toast("The address could not be copied"),
+          )}>
+            <Icon name="share" />Share MyLedger with a friend
+          </button>
         </div>
         <div>
           <div className="card">

@@ -11,7 +11,7 @@ import { Icon } from "./icons";
 import { InstallButton } from "./InstallButton";
 import { OpeningBook, shouldOpen } from "./OpeningBook";
 import { ErrorText, Field, PinField, useAction } from "./parts";
-import { DEVICE, isInstalled, isIOS, isSecure, keepStorage } from "./platform";
+import { copyAddress, DEVICE, isInsideAnotherApp, isInstalled, isIOS, isSecure, keepStorage } from "./platform";
 import { locale } from "./store";
 import { Story } from "./Story";
 
@@ -29,6 +29,7 @@ export function Gate({ notice, onOpen }: { notice: string; onOpen: OnOpen }) {
   const [failed, setFailed] = useState(false);
   const [view, showView] = useState<View>(googleReturnFor() === "join" ? { name: "join" } : { name: "list" });
   const [useSafari, setUseSafari] = useState(false);
+  const [stayInside, setStayInside] = useState(false);
   const [opening, setOpening] = useState(shouldOpen);
   const refresh = () => listProfiles().then(setProfiles, () => setFailed(true));
   useEffect(() => {
@@ -73,7 +74,9 @@ export function Gate({ notice, onOpen }: { notice: string; onOpen: OnOpen }) {
           <p className="card">Open MyLedger from its https:// address. Browsers only allow encrypted storage on secure pages.</p>
         ) : failed ? (
           <p className="card">This browser is not letting MyLedger store records. Turn off private browsing and open it again.</p>
-        ) : !profiles ? null : isIOS && !isInstalled && !useSafari ? (
+        ) : !profiles ? null : isInsideAnotherApp && !stayInside ? (
+          <LeaveOtherApp onSkip={() => setStayInside(true)} hasProfiles={profiles.length > 0} />
+        ) : isIOS && !isInstalled && !useSafari ? (
           <InstallFirst onSkip={() => setUseSafari(true)} hasProfiles={profiles.length > 0} />
         ) : view.name === "list" ? (
           <>
@@ -127,6 +130,32 @@ export function Gate({ notice, onOpen }: { notice: string; onOpen: OnOpen }) {
         {["list", "join", "restore"].includes(view.name) && <a className="small-link" href="./privacy/">Privacy policy</a>}
       </div>
     </div>
+  );
+}
+
+function LeaveOtherApp({ onSkip, hasProfiles }: { onSkip: () => void; hasProfiles: boolean }) {
+  const browser = isIOS ? "Safari" : "your browser";
+  const { error, run } = useAction();
+  const [copied, setCopied] = useState(false);
+  return (
+    <section className="card">
+      <h2>Open MyLedger in {browser} first</h2>
+      <p>
+        You are looking at it inside another app. Records made here can disappear, and it cannot be added to your Home Screen from here.
+      </p>
+      <ol className="steps">
+        <li><Icon name="next" /><span>Open this app's menu, often <b>⋯</b> or <b>⋮</b> at the top or bottom of the screen.</span></li>
+        <li><Icon name="share" /><span>Choose <b>Open in {isIOS ? "Safari" : "browser"}</b> or <b>Open in external browser</b>.</span></li>
+      </ol>
+      <button type="button" className="primary" onClick={() => void run(async () => {
+        await copyAddress().catch(() => { throw new BookError(`The address could not be copied. Type ${location.host} in ${browser}.`); });
+        setCopied(true);
+      })}>
+        {copied ? "Copied. Now paste it in " + browser : "Copy the address instead"}
+      </button>
+      <ErrorText>{error}</ErrorText>
+      <button type="button" className="quiet" onClick={onSkip}>{hasProfiles ? "Open my account here" : "Use it here anyway"}</button>
+    </section>
   );
 }
 

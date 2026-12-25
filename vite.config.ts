@@ -39,8 +39,8 @@ function offline(): Plugin {
     apply: "build",
     enforce: "post",
     generateBundle(_, bundle) {
-      // Names with an underscore are instructions for the host, not files it serves.
-      const names = readdirSync("public").filter((f) => !f.startsWith("_"));
+      // Names with an underscore are instructions for the host, not files it serves. Only other sites show the share picture.
+      const names = readdirSync("public").filter((f) => !f.startsWith("_") && f !== "share.jpg");
       // A folder is a page of its own, saved under the address people open.
       const isPage = (name: string) => existsSync(`public/${name}/index.html`);
       const publicFiles = names.map((f) => (isPage(f) ? `${f}/` : f));

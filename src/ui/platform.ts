@@ -14,6 +14,33 @@ export const isInstalled =
   matchMedia("(display-mode: standalone)").matches ||
   (navigator as { standalone?: boolean }).standalone === true;
 
+/**
+ * Inside another app, such as Instagram, a link opens in that app's own small
+ * browser. It keeps its records apart, cannot install MyLedger, and Google refuses
+ * to sign people in there. On an iPhone only these leave out "Safari".
+ */
+export const isInsideAnotherApp =
+  !isInstalled &&
+  (/; wv\)|FBA[NV]|FB_IAB|Instagram|LinkedInApp|Snapchat|BytedanceWebview|musical_ly|\bLine\//.test(ua) || (isIOS && !/Safari\//.test(ua)));
+
+const HOME = new URL("./", location.href).href;
+
+/** Sends the app's address, never anything a person has recorded. */
+export async function shareApp(): Promise<"shared" | "copied" | "cancelled"> {
+  if (isPhone && navigator.share) {
+    try {
+      await navigator.share({ title: "MyLedger", text: "MyLedger: write down what you spend and earn. It is free.", url: HOME });
+      return "shared";
+    } catch (error) {
+      if ((error as DOMException).name === "AbortError") return "cancelled";
+    }
+  }
+  await copyAddress();
+  return "copied";
+}
+
+export const copyAddress = () => navigator.clipboard.writeText(HOME);
+
 interface InstallEvent extends Event {
   prompt(): Promise<unknown>;
 }
