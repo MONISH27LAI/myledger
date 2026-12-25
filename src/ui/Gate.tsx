@@ -2,9 +2,11 @@ import { useEffect, useState } from "react";
 import { BookError, createBook, LIMITS, planBackup, type BackupPlace, type Book } from "../core/book";
 import { currencyList, guessCurrency } from "../core/money";
 import { PasswordNeededError, readBackup } from "../storage/backup";
+import { googleReturnFor } from "../storage/google";
 import { checkPin, createProfile, listProfiles, removeProfile, unlock, type ProfileInfo, type Session } from "../storage/profiles";
 import { goFirst, goInside, useBack } from "./back";
 import { PlaceChoice, PlaceHint } from "./BackupSheet";
+import { FindInDrive } from "./DriveSync";
 import { Icon } from "./icons";
 import { InstallButton } from "./InstallButton";
 import { OpeningBook, shouldOpen } from "./OpeningBook";
@@ -16,6 +18,7 @@ type OnOpen = (session: Session, book: Book) => void;
 type View =
   | { name: "list" }
   | { name: "create" }
+  | { name: "join" }
   | { name: "restore" }
   | { name: "unlock"; profile: ProfileInfo }
   | { name: "forgot"; profile: ProfileInfo };
@@ -23,12 +26,19 @@ type View =
 export function Gate({ notice, onOpen }: { notice: string; onOpen: OnOpen }) {
   const [profiles, setProfiles] = useState<ProfileInfo[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const [view, showView] = useState<View>({ name: "list" });
+  const [view, showView] = useState<View>(googleReturnFor() === "join" ? { name: "join" } : { name: "list" });
   const [useSafari, setUseSafari] = useState(false);
   const [opening, setOpening] = useState(shouldOpen);
   const refresh = () => listProfiles().then(setProfiles, () => setFailed(true));
   useEffect(() => {
-    if (isSecure) void refresh();
+    if (!isSecure) return;
+    if (googleReturnFor() === "join") goInside();
+    void listProfiles().then((all) => {
+      setProfiles(all);
+      // Back from connecting Google Drive: only that person's PIN can finish it.
+      const profile = all.find((p) => p.id === googleReturnFor());
+      if (profile) setView({ name: "unlock", profile });
+    }, () => setFailed(true));
   }, []);
   const showList = () => {
     void refresh();
@@ -63,6 +73,12 @@ export function Gate({ notice, onOpen }: { notice: string; onOpen: OnOpen }) {
       ) : view.name === "list" ? (
         <>
           {notice && <p className="card" role="status">{notice}</p>}
+          {googleReturnFor() === "lost" && (
+            <p className="card" role="status">
+              Google Drive was not connected, because the sign-in took too long or came back to a different window. Try again from the
+              window you started in.
+            </p>
+          )}
           {profiles.length > 0 ? (
             <section className="card rows">
               <h2>Whose book?</h2>
@@ -82,19 +98,24 @@ export function Gate({ notice, onOpen }: { notice: string; onOpen: OnOpen }) {
           <button type="button" className={profiles.length ? "secondary" : "primary"} onClick={() => setView({ name: "create" })}>
             {profiles.length ? "Add another person" : "Create your account"}
           </button>
+          <button type="button" className={profiles.length ? "quiet" : "secondary"} onClick={() => setView({ name: "join" })}>
+            Use my account from another device
+          </button>
           <button type="button" className="quiet" onClick={() => setView({ name: "restore" })}>Restore from a backup</button>
           <InstallButton look="quiet" />
         </>
       ) : view.name === "create" ? (
         <Create onOpen={onOpen} onBack={toList} />
+      ) : view.name === "join" ? (
+        <Join onOpen={onOpen} onBack={toList} />
       ) : view.name === "restore" ? (
-        <Restore onOpen={onOpen} onBack={toList} />
+        <Restore onOpen={onOpen} onBack={toList} onDrive={() => setView({ name: "join" })} />
       ) : view.name === "unlock" ? (
         <Unlock profile={view.profile} onOpen={onOpen} onBack={toList} onForgot={() => setView({ name: "forgot", profile: view.profile })} />
       ) : (
         <Forgot profile={view.profile} onBack={toList} onRestore={() => setView({ name: "restore" })} />
       )}
-      {(view.name === "list" || view.name === "restore") && <a className="small-link" href="./privacy/">Privacy policy</a>}
+      {["list", "join", "restore"].includes(view.name) && <a className="small-link" href="./privacy/">Privacy policy</a>}
     </div>
   );
 }
@@ -198,6 +219,7 @@ function Unlock({ profile, onOpen, onBack, onForgot }: { profile: ProfileInfo; o
       })}
     >
       <h2>{profile.name}</h2>
+      {googleReturnFor() === profile.id && <p>Enter your PIN to finish connecting Google Drive.</p>}
       <PinField label="PIN" value={pin} onChange={setPin} autoFocus />
       <ErrorText>{error}</ErrorText>
       <button className="primary" disabled={busy || !pin}>{busy ? "Opening…" : "Unlock"}</button>
@@ -236,13 +258,47 @@ function Forgot({ profile, onBack, onRestore }: { profile: ProfileInfo; onBack: 
   );
 }
 
-function Restore({ onOpen, onBack }: { onOpen: OnOpen; onBack: () => void }) {
+/** A second phone or computer for someone who already has an account. */
+function Join({ onOpen, onBack }: { onOpen: OnOpen; onBack: () => void }) {
+  const [book, setBook] = useState<Book | null>(null);
+  return (
+    <section className="card">
+      <h2>Use my account from another device</h2>
+      {book ? <PinForBook book={book} onOpen={onOpen} /> : <FindInDrive onFound={setBook} />}
+      <button type="button" className="quiet" onClick={onBack}>Back</button>
+    </section>
+  );
+}
+
+function PinForBook({ book, onOpen }: { book: Book; onOpen: OnOpen }) {
+  const [pin, setPin] = useState("");
+  const [again, setAgain] = useState("");
+  const { busy, error, onSubmit } = useAction();
+  return (
+    <form onSubmit={onSubmit(async () => {
+      checkNewPin(pin, again);
+      const session = await createProfile(pin, book);
+      keepStorage();
+      onOpen(session, book);
+    })}>
+      <p>
+        Found {book.settings.name}'s book with {book.entries.length.toLocaleString(locale)}{" "}
+        {book.entries.length === 1 ? "entry" : "entries"}
+        {book.lastBackupAt && `, backed up on ${new Date(book.lastBackupAt).toLocaleDateString(locale, { dateStyle: "medium" })}`}.
+        Choose a PIN for it on this {DEVICE}.
+      </p>
+      <NewPin pin={pin} again={again} onPin={setPin} onAgain={setAgain} />
+      <ErrorText>{error}</ErrorText>
+      <button className="primary" disabled={busy}>{busy ? "Opening…" : "Open my records"}</button>
+    </form>
+  );
+}
+
+function Restore({ onOpen, onBack, onDrive }: { onOpen: OnOpen; onBack: () => void; onDrive: () => void }) {
   const [content, setContent] = useState("");
   const [locked, setLocked] = useState(false);
   const [password, setPassword] = useState("");
   const [book, setBook] = useState<Book | null>(null);
-  const [pin, setPin] = useState("");
-  const [again, setAgain] = useState("");
   const { busy, error, run, onSubmit } = useAction();
 
   async function open(text: string) {
@@ -262,29 +318,12 @@ function Restore({ onOpen, onBack }: { onOpen: OnOpen; onBack: () => void }) {
   }
 
   return (
-    <form
-      className="card"
-      onSubmit={onSubmit(async () => {
-        if (!book) return read(content, password);
-        checkNewPin(pin, again);
-        const session = await createProfile(pin, book);
-        keepStorage();
-        onOpen(session, book);
-      })}
-    >
+    <section className="card">
       <h2>Restore from a backup</h2>
       {book ? (
-        <>
-          <p>
-            Found {book.settings.name}'s book with {book.entries.length.toLocaleString(locale)}{" "}
-            {book.entries.length === 1 ? "entry" : "entries"}
-            {book.lastBackupAt && `, backed up on ${new Date(book.lastBackupAt).toLocaleDateString(locale, { dateStyle: "medium" })}`}.
-            Choose a PIN for it on this {DEVICE}.
-          </p>
-          <NewPin pin={pin} again={again} onPin={setPin} onAgain={setAgain} />
-        </>
+        <PinForBook book={book} onOpen={onOpen} />
       ) : (
-        <>
+        <form onSubmit={onSubmit(() => read(content, password))}>
           <Field label="Choose a backup file" hint="It starts with myledger-backup, or daybook-backup if it is an older one. If it is in your email, save it from the message first.">
             {(id) => (
               <input
@@ -301,15 +340,12 @@ function Restore({ onOpen, onBack }: { onOpen: OnOpen; onBack: () => void }) {
               {(id) => <input id={id} type="password" value={password} autoComplete="off" autoFocus onChange={(e) => setPassword(e.target.value)} />}
             </Field>
           )}
-        </>
+          <ErrorText>{error}</ErrorText>
+          {locked && <button className="primary" disabled={busy || !password}>{busy ? "Opening…" : "Open backup"}</button>}
+          <button type="button" className="secondary" onClick={onDrive}>Look in Google Drive</button>
+        </form>
       )}
-      <ErrorText>{error}</ErrorText>
-      {book ? (
-        <button className="primary" disabled={busy}>{busy ? "Restoring…" : "Restore"}</button>
-      ) : locked ? (
-        <button className="primary" disabled={busy || !password}>{busy ? "Opening…" : "Open backup"}</button>
-      ) : null}
       <button type="button" className="quiet" onClick={onBack}>Back</button>
-    </form>
+    </section>
   );
 }

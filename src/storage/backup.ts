@@ -9,9 +9,10 @@ import { deriveKey, fromBase64, KDF_ITERATIONS, newSalt, open, seal, toBase64, W
 const MAX_ITERATIONS = 5_000_000;
 
 export class PasswordNeededError extends Error {}
+export class WrongPasswordError extends BookError {}
 
 export async function writeBackup(full: Book, createdAt: string, password?: string): Promise<string> {
-  const { backup: _keys, ...book } = full;
+  const { backup: _keys, sync: _device, ...book } = full;
   const head = { app: "myledger", format: 1, createdAt };
   if (!password) return JSON.stringify({ ...head, book }, null, 1);
   const salt = newSalt();
@@ -58,7 +59,7 @@ export async function readBackup(text: string, password?: string): Promise<Book>
       content = await open(await deriveKey(password, salt, iterations), { iv, data });
     } catch (error) {
       if (error instanceof WrongSecretError) {
-        throw new BookError("That password does not open this backup.");
+        throw new WrongPasswordError("That password does not open this backup.");
       }
       throw error;
     }

@@ -48,22 +48,57 @@
       <h2>When records leave your device</h2>
       <p>Only when you save or send something, to a place that you choose:</p>
       <ul>
+        <li><b>Google Drive:</b> by itself after each change, to your own Drive, once you connect it.</li>
         <li><b>Phone, PC or cloud drive:</b> as a file, in the folder you pick.</li>
         <li><b>Email:</b> as a message that you send yourself.</li>
         <li><b>Your own server:</b> by itself after each change, to the address you enter and nowhere else.</li>
       </ul>
       <p>
-        Nothing is chosen for you, and you can change the place at any time. MyLedger has no connection to your email or cloud
-        accounts. If you save to one, that company's own privacy policy covers the file from then on.
+        Nothing is chosen for you, and you can change the place at any time. Google Drive is the only account MyLedger can connect to,
+        and only if you connect it. Wherever you keep a file, that company's own privacy policy covers it from then on.
       </p>
       <p>
         An ordinary backup can be read by anyone who can open the place it is kept in. You can set a password to lock your backups.
       </p>
 
+      <h2>How MyLedger uses Google Drive</h2>
+      <p>Connecting Google Drive is your choice. It backs up your records and keeps your own devices up to date with each other.</p>
+      <ul>
+        <li>
+          <b>What it can reach:</b> only the files and the folder that MyLedger itself makes in your Drive. It cannot see your other files,
+          your email or your contacts. The permission is Google's <code>drive.file</code>.
+        </li>
+        <li>
+          <b>What it does:</b> each of your devices saves one file with a full copy of your records, updates it when they change, and reads
+          the files from your other devices. The files say whose records they are and what kind of device made them.
+        </li>
+        <li><b>Where the records go:</b> straight between your devices and Google. They do not pass through MyLedger's website.</li>
+        <li>
+          <b>What the website does:</b> it helps with signing in. Your device sends it the sign-in code or key that Google issued, and it
+          swaps that with Google for a short-lived key. It does not store or log the code or the keys.
+        </li>
+        <li>
+          <b>Where the lasting key is kept:</b> on your device, inside your encrypted records. It is never written into a backup.
+        </li>
+      </ul>
+      <p>
+        Data from Google is not shared with or sold to anyone, and is not used for adverts or to train AI models. MyLedger's use and
+        transfer of information received from Google APIs follows the
+        <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including
+        its Limited Use requirements.
+      </p>
+
       <h2>Stopping and deleting</h2>
       <ul>
-        <li><b>Stop automatic backups:</b> disconnect your server in the app under Settings, then Backup.</li>
-        <li><b>Delete backups:</b> delete the files from wherever you keep them. They are yours, and MyLedger cannot reach them.</li>
+        <li>
+          <b>Stop using Google Drive:</b> disconnect it in the app under Settings, then Backup and sync. To end the permission completely,
+          also remove MyLedger from <a href="https://myaccount.google.com/connections">your Google Account's connections</a>.
+        </li>
+        <li><b>Stop sending to your server:</b> disconnect it in the same place.</li>
+        <li>
+          <b>Delete backups:</b> delete the files from wherever you keep them. In Google Drive they are in a folder called MyLedger, and stay
+          until you delete them.
+        </li>
         <li><b>Delete records on your device:</b> use Remove my account in the app's Settings, or remove the app.</li>
       </ul>
 
@@ -75,7 +110,7 @@
 
       <h2>Changes</h2>
       <p>If this policy changes, the new version appears here with a new date.</p>
-      <p class="dates">Last changed on 25 December 2026.</p>
+      <p class="dates">Last changed on 26 December 2026.</p>
     </main>
   </body>
 </html>

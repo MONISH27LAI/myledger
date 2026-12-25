@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Book } from "../core/book";
+import { googleReturnFor } from "../storage/google";
 import { changePin, ConflictError, removeProfile, saveBook, type Session } from "../storage/profiles";
 import { Accounts } from "./Accounts";
 import { AutoBackup } from "./AutoBackup";
 import { goFirst, goInside, useBack } from "./back";
 import { CirclingBooks } from "./CirclingBooks";
+import { DriveFound } from "./DriveSync";
 import { Entries } from "./Entries";
 import { EntryForm } from "./EntryForm";
 import fan from "./fan.png";
@@ -55,7 +57,7 @@ export function App() {
       try {
         const next = await change(from);
         // Locked while saving: the change is stored, so just stay locked.
-        if (current.current === from) show(next);
+        if (current.current === from && next !== from) show(next);
       } catch (error) {
         if (error instanceof ConflictError) lock(error.message);
         throw error;
@@ -100,9 +102,9 @@ export function App() {
         book: opened.book,
         profileId: opened.session.id,
         update: (change) =>
-          save(async ({ session, book }) => {
-            const next = change(book);
-            return { session: await saveBook(session, next), book: next };
+          save(async (from) => {
+            const book = change(from.book);
+            return book === from.book ? from : { session: await saveBook(from.session, book), book };
           }),
         setPin: (pin) => save(async ({ session, book }) => ({ session: await changePin(session, book, pin), book })),
         lock: () => lock(),
@@ -121,7 +123,8 @@ export function App() {
       <Gate
         notice={notice}
         onOpen={(session, book) => {
-          setCircling(wantsMotion() ? { from: document.querySelector(".book")?.getBoundingClientRect() ?? null } : null);
+          const connecting = googleReturnFor() === session.id;
+          setCircling(wantsMotion() && !connecting ? { from: document.querySelector(".book")?.getBoundingClientRect() ?? null } : null);
           show({ session, book });
           goFirst();
         }}
@@ -132,6 +135,7 @@ export function App() {
     <BookContext value={value}>
       <AutoBackup>
         <Main />
+        <DriveFound />
       </AutoBackup>
       <div className="toast" role="status">{toast && <span>{toast}</span>}</div>
       {circling && <CirclingBooks from={circling.from} onDone={() => setCircling(null)} />}

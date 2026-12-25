@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { isAutomatic, markBackedUp, planBackup, type BackupPlace } from "../core/book";
 import { today } from "../core/dates";
 import { entriesToCsv, mailtoUrl } from "../core/export";
 import { writeBackup } from "../storage/backup";
 import { checkServer } from "../storage/destinations";
+import { connectGoogle } from "../storage/google";
 import { useAutoBackup } from "./AutoBackup";
 import type { IconName } from "./icons";
 import { Choice, ErrorText, Field, Sheet, useAction } from "./parts";
@@ -11,6 +12,7 @@ import { backupFile, canChooseFolder, canShare, csvFile, DEVICE, isIOS, isPhone,
 import { locale, useBook } from "./store";
 
 const PLACES: { value: BackupPlace; label: string; icon: IconName }[] = [
+  { value: "drive", label: "Google Drive", icon: "cloud" },
   { value: "file", label: "Phone, PC or cloud drive", icon: "device" },
   { value: "server", label: "My server", icon: "server" },
   { value: "email", label: "Email", icon: "mail" },
@@ -19,6 +21,7 @@ const PLACES: { value: BackupPlace; label: string; icon: IconName }[] = [
 export const placeLabel = (to: BackupPlace) => PLACES.find((p) => p.value === to)!.label;
 
 const PLACE_HINTS: Record<BackupPlace, string> = {
+  drive: "Your own Google Drive. Backups happen by themselves, and your phone and computer keep each other up to date. You connect it after this.",
   file: isIOS
     ? `You pick the folder: this ${DEVICE}, iCloud Drive, or another app in Files such as Google Drive. It takes a tap each time.`
     : "You save the file and keep it where you like. It takes a tap each time.",
@@ -43,14 +46,96 @@ export function BackupSheet({ onClose }: { onClose: () => void }) {
   const { to } = book.backup;
   const { error, run } = useAction();
   return (
-    <Sheet title="Backup" onClose={onClose}>
+    <Sheet title="Backup and sync" onClose={onClose}>
       <p>
         A backup holds every entry, account and category. It can bring everything back if you lose this {DEVICE} or forget your PIN.
       </p>
       <PlaceChoice value={to} onChange={(place) => void run(() => update((b) => planBackup(b, { to: place })))} />
       <ErrorText>{error}</ErrorText>
-      {to === "server" ? <Server /> : to ? <SendFiles key={to} to={to} onClose={onClose} /> : <PlaceHint to={to} />}
+      {to === "drive" ? <Drive /> : to === "server" ? <Server /> : to ? <SendFiles key={to} to={to} onClose={onClose} /> : <PlaceHint to={to} />}
     </Sheet>
+  );
+}
+
+function Drive() {
+  const { book, profileId, update } = useBook();
+  const { busy, error, run } = useAction();
+  const auto = useAutoBackup();
+  if (book.backup.drive) {
+    return (
+      <>
+        <InStep />
+        <Automatic />
+        <button type="button" className="quiet danger-text" disabled={busy} onClick={() => void run(() => update((b) => planBackup(b, { drive: undefined })))}>
+          Disconnect Google Drive
+        </button>
+        <ErrorText>{error}</ErrorText>
+      </>
+    );
+  }
+  return (
+    <>
+      <p>
+        Connect once. MyLedger then backs up to your own Google Drive by itself, and your phone and computer keep each other up to
+        date through it. It can see only the files it makes there, nothing else in your Drive. <a href="./privacy/">Privacy policy</a>
+      </p>
+      <ErrorText>{error || auto.error}</ErrorText>
+      <button type="button" className="primary" disabled={busy || auto.busy} onClick={() => void run(() => connectGoogle(profileId))}>
+        {busy ? "Opening Google…" : auto.busy ? "Connecting…" : "Connect Google Drive"}
+      </button>
+      <p className="hint">Google opens to ask for your permission. When you come back, enter your PIN to finish.</p>
+    </>
+  );
+}
+
+const when = (at: string) => {
+  const date = new Date(at);
+  return date.toDateString() === new Date().toDateString()
+    ? `today at ${date.toLocaleTimeString(locale, { timeStyle: "short" })}`
+    : `on ${date.toLocaleDateString(locale, { dateStyle: "medium" })}`;
+};
+
+/** Which of the person's other devices share this ledger, and what stops them if something does. */
+function InStep() {
+  const { update } = useBook();
+  const { others, lockedBy, checkedAt } = useAutoBackup();
+  const [password, setPassword] = useState("");
+  const { busy, error, onSubmit } = useAction();
+  return (
+    <>
+      <p>
+        MyLedger saves to your Google Drive a few seconds after each change, and looks there for changes from your other devices. It
+        does this whenever it is open and online.
+      </p>
+      {others.length > 0 ? (
+        <div>
+          <h3>Your other devices</h3>
+          <ul className="devices">
+            {others.map((d) => (
+              <li key={d.name}><span>{d.name}</span><span className="hint">Last change {when(d.at)}</span></li>
+            ))}
+          </ul>
+        </div>
+      ) : checkedAt && (
+        <p className="hint">
+          To use this ledger on another device, open MyLedger there and choose <b>Use my account from another device</b>.
+        </p>
+      )}
+      {lockedBy && (
+        <form className="card" onSubmit={onSubmit(async () => {
+          await update((b) => planBackup(b, { password }));
+          setPassword("");
+        })}>
+          <p>
+            <strong>{lockedBy} protects its copy with a password.</strong> Enter it here so the two can share changes. If you no longer
+            use that device, delete its file from the MyLedger folder in your Google Drive instead.
+          </p>
+          <PasswordField value={password} onChange={setPassword} />
+          <ErrorText>{error}</ErrorText>
+          <button className="secondary" disabled={busy}>Use this password</button>
+        </form>
+      )}
+    </>
   );
 }
 
@@ -63,7 +148,8 @@ function Server() {
   if (server) {
     return (
       <>
-        <Automatic place={new URL(server.url).host} />
+        <p>MyLedger backs up by itself to {new URL(server.url).host}, a few seconds after each change, whenever it is open and online.</p>
+        <Automatic />
         <button type="button" className="quiet danger-text" disabled={busy} onClick={() => void run(() => update((b) => planBackup(b, { server: undefined })))}>
           Disconnect this server
         </button>
@@ -94,23 +180,26 @@ function Server() {
 }
 
 /** What someone sees once backups run by themselves. */
-function Automatic({ place }: { place: string }) {
+function Automatic() {
   const { book, update } = useBook();
-  const { busy, error, backUpNow } = useAutoBackup();
+  const { error, lockedBy, backUpNow } = useAutoBackup();
+  const now = useAction();
   const [choosing, setChoosing] = useState(false);
   const [password, setPassword] = useState("");
   const action = useAction();
   const waiting = book.changesSinceBackup;
   const locked = Boolean(book.backup.password);
+  const drive = book.backup.to === "drive";
   return (
     <>
-      <p>MyLedger backs up by itself to {place}, a few seconds after each change, whenever it is open and online.</p>
       <p className="status" role="status">
-        {busy ? "Backing up…" : waiting ? `${waiting === 1 ? "1 change" : `${waiting.toLocaleString(locale)} changes`} waiting` : "Everything is backed up"}
-        <span className="hint">{lastBackup(book.lastBackupAt)}</span>
+        {now.busy ? (drive ? "Checking…" : "Backing up…") : waiting ? `${waiting === 1 ? "1 change" : `${waiting.toLocaleString(locale)} changes`} waiting` : "Everything is backed up"}
+        <span className="hint">{drive ? <Checked /> : lastBackup(book.lastBackupAt)}</span>
       </p>
       {error && <ErrorText>{`${error} MyLedger will keep trying.`}</ErrorText>}
-      <button type="button" className="primary" disabled={busy} onClick={() => void backUpNow()}>Back up now</button>
+      <button type="button" className="primary" disabled={now.busy} onClick={() => void now.run(backUpNow)}>
+        {drive ? "Sync now" : "Back up now"}
+      </button>
       <label className="check">
         <input
           type="checkbox" checked={locked || choosing}
@@ -120,9 +209,9 @@ function Automatic({ place }: { place: string }) {
             if (locked) void action.run(() => update((b) => planBackup(b, { password: undefined })));
           }}
         />
-        <span>Protect backups with a password</span>
+        <span>{drive ? "Lock this device's copy with a password" : "Protect backups with a password"}</span>
       </label>
-      {choosing && !locked && (
+      {choosing && !locked && !lockedBy && (
         <form onSubmit={action.onSubmit(async () => {
           await update((b) => planBackup(b, { password }));
           setChoosing(false);
@@ -133,12 +222,21 @@ function Automatic({ place }: { place: string }) {
       )}
       <ErrorText>{action.error}</ErrorText>
       <p className="hint">
-        {locked
-          ? "This month's backup needs your password to open. Months saved before you set it may not."
-          : "Without a password, anyone who can open that place can read your backups."}
+        {drive
+          ? locked
+            ? "Your other devices need the same password. Older versions that Google Drive keeps for a while may open without it."
+            : "Without a password, anyone who can open your Google Drive can read your records. If you set one, enter it on your other devices too."
+          : locked
+            ? "This month's backup needs your password to open. Months saved before you set it may not."
+            : "Without a password, anyone who can open that place can read your backups."}
       </p>
     </>
   );
+}
+
+function Checked() {
+  const { checkedAt } = useAutoBackup();
+  return checkedAt ? `Last checked ${when(checkedAt)}` : "Not checked yet";
 }
 
 function PasswordField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
@@ -219,7 +317,7 @@ function SendFiles({ to, onClose }: { to: "file" | "email"; onClose: () => void 
               : shares
                 ? "Next, choose Mail, paste your address and send."
                 : "This browser cannot attach files by itself. Save them, then attach them to the email."}
-            {" "}This takes a tap each time. Only a server of your own works without one.
+            {" "}This takes a tap each time. Google Drive and a server of your own work without one.
           </p>
           <ErrorText>{error}</ErrorText>
           <button
@@ -267,23 +365,43 @@ export function CopyAddress({ email }: { email: string }) {
 /** The reminder on the first screen, shown only when something needs doing. */
 export function BackupNotice({ onOpen }: { onOpen: () => void }) {
   const { book } = useBook();
-  const { error } = useAutoBackup();
+  const { error, lockedBy, busy } = useAutoBackup();
   const { backup, lastBackupAt, changesSinceBackup: waiting } = book;
+  if (lockedBy) {
+    return (
+      <Notice title={`${lockedBy} is protected by a password`} button="Enter it" onOpen={onOpen}>
+        Changes are not shared between your devices until you enter the same password here.
+      </Notice>
+    );
+  }
+  if (backup.to === "drive" && !backup.drive) {
+    // Just back from Google: it is being connected, so there is nothing to ask for.
+    return busy ? null : (
+      <Notice title="Google Drive is not connected" button="Connect" onOpen={onOpen}>
+        {error || "Connect it once, and your records are backed up and shared with your other devices by themselves."}
+      </Notice>
+    );
+  }
   const recent = lastBackupAt && Date.now() - Date.parse(lastBackupAt) < 86_400_000;
   const automatic = isAutomatic(backup);
   const connect = backup.to === "server" && !automatic;
   if (!waiting || (automatic ? recent || !error : recent && backup.to && !connect)) return null;
   return (
+    <Notice
+      title={`${waiting === 1 ? "1 change is" : `${waiting.toLocaleString(locale)} changes are`} not backed up yet`}
+      button={!backup.to ? "Choose where to back up" : connect ? "Connect your server" : automatic ? "See why" : "Back up"}
+      onOpen={onOpen}
+    >
+      Saved on this {DEVICE}, but if you lose it or forget your PIN, {waiting === 1 ? "that change is" : "those changes are"} gone.
+    </Notice>
+  );
+}
+
+function Notice({ title, button, onOpen, children }: { title: string; button: string; onOpen: () => void; children: ReactNode }) {
+  return (
     <section className="notice">
-      <p>
-        <strong>{waiting === 1 ? "1 change is" : `${waiting.toLocaleString(locale)} changes are`} not backed up yet</strong>
-        <span className="hint">
-          Saved on this {DEVICE}, but if you lose it or forget your PIN, {waiting === 1 ? "that change is" : "those changes are"} gone.
-        </span>
-      </p>
-      <button type="button" className="secondary" onClick={onOpen}>
-        {!backup.to ? "Choose where to back up" : connect ? "Connect your server" : automatic ? "See why" : "Back up"}
-      </button>
+      <p><strong>{title}</strong><span className="hint">{children}</span></p>
+      <button type="button" className="secondary" onClick={onOpen}>{button}</button>
     </section>
   );
 }

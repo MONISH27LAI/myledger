@@ -18,6 +18,8 @@ const MONTHS = Array.from({ length: 12 }, (_, i) => ({
   label: formatDate(`2026-${String(i + 1).padStart(2, "0")}-01`, { month: "long" }, locale),
 }));
 
+const list = (names: string[]) => new Intl.ListFormat("en", { type: "conjunction" }).format(names);
+
 export function SettingsPage() {
   const { book, update, lock } = useBook();
   const { settings } = book;
@@ -36,7 +38,13 @@ export function SettingsPage() {
   const automatic = isAutomatic(book.backup);
   const { to } = book.backup;
   const news = waiting ? `${waiting} new ${waiting === 1 ? "change" : "changes"}` : "Nothing new";
-  const backupState = automatic
+  const backupState = to === "drive"
+    ? !automatic
+      ? "Google Drive is not connected yet"
+      : auto.lockedBy
+        ? `${auto.lockedBy} needs its password entered here`
+        : `Google Drive, by itself. ${waiting ? `${news} waiting` : auto.others.length ? `Up to date with ${list(auto.others.map((d) => d.name))}` : "Everything is backed up"}`
+    : automatic
     ? `My server, by itself. ${auto.busy ? "Backing up…" : waiting ? `${news} waiting` : "Everything is backed up"}`
     : !to
       ? "Choose where your backups go"
@@ -50,7 +58,7 @@ export function SettingsPage() {
       <div className="split even">
         <div>
           <div className="card rows">
-            {link("backup", "cloud", "Backup", backupState)}
+            {link("backup", "cloud", "Backup and sync", backupState)}
             {link("details", "person", "Name and email", `${settings.name}, ${settings.email}`)}
             {link("categories", "tag", "Categories", "Add, rename or hide")}
             {link("pin", "lock", "Change PIN", "Used to unlock and encrypt your records")}
@@ -84,8 +92,9 @@ export function SettingsPage() {
           </div>
           <button type="button" className="secondary wide" onClick={lock}>Lock now</button>
           <p className="hint">
-            To let someone else use this {DEVICE}, lock the app and choose Add another person. Each phone or computer keeps its own
-            records, and they do not update each other. To move yours, make a backup here, then choose Restore from a backup there.
+            To use the same records on your phone and computer, choose Google Drive in Backup and sync, then open MyLedger on the other
+            one and choose Use my account from another device. To let someone else use this {DEVICE}, lock the app and choose Add another
+            person.
           </p>
           <button type="button" className="quiet danger-text" onClick={() => setPanel("remove")}>Remove my account from this {DEVICE}</button>
           <p className="hint">
@@ -226,6 +235,7 @@ function Remove({ onClose }: { onClose: () => void }) {
           {book.changesSinceBackup > 0
             ? `${book.changesSinceBackup === 1 ? "1 change is" : `${book.changesSinceBackup.toLocaleString(locale)} changes are`} not in any backup, so back up first if you want to keep your records.`
             : "Your backups are not touched."}
+          {book.backup.drive && " Your other devices keep their records."}
         </p>
         <PinField label="Your PIN" value={pin} onChange={setPin} />
         <ErrorText>{error}</ErrorText>

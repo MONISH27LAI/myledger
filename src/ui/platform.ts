@@ -45,6 +45,15 @@ export async function install(): Promise<void> {
   await accepted?.prompt();
 }
 
+/** Tells a person's own devices apart in their Google Drive. */
+export const DEVICE_NAME = /iPhone/.test(ua)
+  ? "iPhone"
+  : isIOS
+    ? "iPad"
+    : /Android/.test(ua)
+      ? `Android ${DEVICE}`
+      : /Windows/.test(ua) ? "Windows computer" : /Macintosh/.test(ua) ? "Mac" : "computer";
+
 /** Encryption and offline use need HTTPS (or localhost while developing). */
 export const isSecure = window.isSecureContext && Boolean(crypto.subtle);
 

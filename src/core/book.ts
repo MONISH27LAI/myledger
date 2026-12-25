@@ -9,8 +9,14 @@ export type AccountKind = "cash" | "bank" | "card" | "other";
 export const METHODS = { upi: "UPI", netbanking: "Internet banking" } as const;
 export type Method = keyof typeof METHODS;
 
-export interface Account {
+/** Everything a person can change on one device while another device is changing it too. */
+export interface Item {
   id: string;
+  /** When it last changed, which decides between two versions. Missing on things from before syncing. */
+  updatedAt?: string;
+}
+
+export interface Account extends Item {
   name: string;
   kind: AccountKind;
   /** Balance before the first entry, in minor units. Negative for money owed. */
@@ -18,15 +24,13 @@ export interface Account {
   archived?: boolean;
 }
 
-export interface Category {
-  id: string;
+export interface Category extends Item {
   name: string;
   kind: CategoryKind;
   archived?: boolean;
 }
 
-export interface Entry {
-  id: string;
+export interface Entry extends Item {
   type: EntryType;
   date: ISODate;
   /** Always positive, in minor units. The type says which way it moves. */
@@ -51,8 +55,8 @@ export interface Settings extends CalendarSettings {
   autoLockMinutes: number;
 }
 
-/** Where a person can keep backups. Only a server needs no tap once connected. */
-export const BACKUP_PLACES = ["file", "server", "email"] as const;
+/** Where a person can keep backups. Google Drive and a server need no tap once connected. */
+export const BACKUP_PLACES = ["drive", "file", "server", "email"] as const;
 export type BackupPlace = (typeof BACKUP_PLACES)[number];
 
 /** Holds keys to other services, so it is saved with the book but never put in a backup. */
@@ -61,22 +65,38 @@ export interface BackupPlan {
   to?: BackupPlace;
   /** Locks automatic backups. Without one they are readable, like the emailed ones. */
   password?: string;
+  /** Also keeps this person's devices in step */
+  drive?: { refreshToken: string };
   server?: { url: string; key: string };
+}
+
+/** This device's own copy in Google Drive. Only this device writes to it. */
+export interface SyncState {
+  device: string;
+  fileId?: string;
+  /** Fingerprint of what the copy holds, so an unchanged book is not sent again */
+  sent?: string;
 }
 
 /** Everything one person owns. Each person has their own book. */
 export interface Book {
   version: 1;
+  /** The same on every device that holds this book */
+  id: string;
   settings: Settings;
+  settingsAt?: string;
   accounts: Account[];
   categories: Category[];
   /** Which ready-made categories this book has been given, see NEWER_CATEGORIES */
   categorySet: number;
   entries: Entry[];
+  /** When things were deleted, by id, so another device does not bring them back */
+  deleted: Record<string, string>;
   lastBackupAt: string | null;
   /** Entries added, edited or deleted since the last backup file was made */
   changesSinceBackup: number;
   backup: BackupPlan;
+  sync?: SyncState;
 }
 
 export type EntryDraft = Omit<Entry, "id" | "createdAt" | "updatedAt">;
@@ -104,14 +124,17 @@ const NEWER_CATEGORIES = {
 export type ReadyCategory = (typeof FIRST_CATEGORIES | typeof NEWER_CATEGORIES)[CategoryKind][number];
 const CATEGORY_SET = 2;
 
-/** Given once to each book, so a category someone then deletes does not come back. */
+/**
+ * Given once to each book, so a category someone then deletes does not come back.
+ * The ids are fixed, so two devices that each add them end up with one of each.
+ */
 function addNewerCategories(categories: Category[]): Category[] {
   const result = [...categories];
   for (const kind of ["expense", "income"] as const) {
     const taken = new Set(categories.filter((c) => c.kind === kind).map((c) => c.name.toLowerCase()));
     const added = NEWER_CATEGORIES[kind]
       .filter((name) => !taken.has(name.toLowerCase()))
-      .map((name): Category => ({ id: newId(), name, kind }));
+      .map((name): Category => ({ id: `ready-${kind}-${name.toLowerCase().replace(/[^a-z]+/g, "-")}`, name, kind }));
     const last = result.findIndex((c) => c.kind === kind && c.name === FIRST_CATEGORIES[kind].at(-1));
     result.splice(last < 0 ? result.length : last, 0, ...added);
   }
@@ -119,6 +142,12 @@ function addNewerCategories(categories: Category[]): Category[] {
 }
 
 export const newId = (): string => crypto.randomUUID();
+
+/** Later than the version it replaces even where the clock is slow, so the newest change always counts. */
+function stamp(previous: string | undefined, now: Date): string {
+  const before = previous ? Date.parse(previous) : 0;
+  return new Date(Math.max(now.getTime(), before + 1)).toISOString();
+}
 
 export function isEmail(value: string): boolean {
   return /^[^\s@,;:<>()"?&]+@[^\s@,;:<>()"?&]+\.[^\s@,;:<>()"?&]+$/.test(value) && value.length <= 254;
@@ -131,6 +160,7 @@ export function createBook(input: { name: string; email: string; currency: strin
   if (!isCurrency(input.currency)) throw new BookError("Choose a currency.");
   return {
     version: 1,
+    id: newId(),
     settings: {
       name,
       email,
@@ -150,6 +180,7 @@ export function createBook(input: { name: string; email: string; currency: strin
     ),
     categorySet: CATEGORY_SET,
     entries: [],
+    deleted: {},
     lastBackupAt: null,
     changesSinceBackup: 0,
     backup: {},
@@ -198,14 +229,13 @@ function tidy(draft: EntryDraft): EntryDraft {
 
 export function saveEntry(book: Book, draft: EntryDraft, id?: string, now = new Date()): Book {
   checkEntry(book, draft);
-  const stamp = now.toISOString();
   const existing = id ? book.entries.find((e) => e.id === id) : undefined;
   if (id && !existing) throw new BookError("This entry no longer exists.");
   const entry: Entry = {
     ...tidy(draft),
     id: existing?.id ?? newId(),
-    createdAt: existing?.createdAt ?? stamp,
-    updatedAt: stamp,
+    createdAt: existing?.createdAt ?? now.toISOString(),
+    updatedAt: stamp(existing?.updatedAt, now),
   };
   return {
     ...book,
@@ -216,10 +246,15 @@ export function saveEntry(book: Book, draft: EntryDraft, id?: string, now = new 
   };
 }
 
-export function deleteEntry(book: Book, id: string): Book {
+const markDeleted = (book: Book, item: Item, now: Date) => ({ ...book.deleted, [item.id]: stamp(item.updatedAt, now) });
+
+export function deleteEntry(book: Book, id: string, now = new Date()): Book {
+  const entry = book.entries.find((e) => e.id === id);
+  if (!entry) return book;
   return {
     ...book,
-    entries: book.entries.filter((e) => e.id !== id),
+    entries: book.entries.filter((e) => e !== entry),
+    deleted: markDeleted(book, entry, now),
     changesSinceBackup: book.changesSinceBackup + 1,
   };
 }
@@ -234,10 +269,12 @@ function checkName(items: { id: string; name: string }[], name: string, id?: str
   return clean;
 }
 
-export function saveAccount(book: Book, input: Omit<Account, "id">, id?: string): Book {
+export function saveAccount(book: Book, input: Omit<Account, keyof Item>, id?: string, now = new Date()): Book {
   const name = checkName(book.accounts, input.name, id);
   if (!Number.isSafeInteger(input.opening)) throw new BookError("Enter a valid opening balance.");
-  const account: Account = { ...input, name, id: id ?? newId() };
+  const existing = book.accounts.find((a) => a.id === id);
+  if (id && !existing) throw new BookError("This account no longer exists.");
+  const account: Account = { ...input, name, id: id ?? newId(), updatedAt: stamp(existing?.updatedAt, now) };
   return {
     ...book,
     accounts: id
@@ -255,26 +292,32 @@ export function isAccountUsed(book: Book, id: string): boolean {
  * Removes an unused account. One with entries is only hidden from new entries,
  * because deleting it would silently change every past report.
  */
-export function removeAccount(book: Book, id: string): Book {
+export function removeAccount(book: Book, id: string, now = new Date()): Book {
+  const account = book.accounts.find((a) => a.id === id);
+  if (!account) return book;
   if (book.accounts.filter((a) => !a.archived && a.id !== id).length === 0) {
     throw new BookError("Keep at least one account.");
   }
+  const used = isAccountUsed(book, id);
   return {
     ...book,
-    accounts: isAccountUsed(book, id)
-      ? book.accounts.map((a) => (a.id === id ? { ...a, archived: true } : a))
-      : book.accounts.filter((a) => a.id !== id),
+    accounts: used
+      ? book.accounts.map((a) => (a === account ? { ...a, archived: true, updatedAt: stamp(a.updatedAt, now) } : a))
+      : book.accounts.filter((a) => a !== account),
+    deleted: used ? book.deleted : markDeleted(book, account, now),
     changesSinceBackup: book.changesSinceBackup + 1,
   };
 }
 
-export function saveCategory(book: Book, input: Omit<Category, "id">, id?: string): Book {
+export function saveCategory(book: Book, input: Omit<Category, keyof Item>, id?: string, now = new Date()): Book {
   const name = checkName(
     book.categories.filter((c) => c.kind === input.kind),
     input.name,
     id,
   );
-  const category: Category = { ...input, name, id: id ?? newId() };
+  const existing = book.categories.find((c) => c.id === id);
+  if (id && !existing) throw new BookError("This category no longer exists.");
+  const category: Category = { ...input, name, id: id ?? newId(), updatedAt: stamp(existing?.updatedAt, now) };
   return {
     ...book,
     categories: id
@@ -284,7 +327,7 @@ export function saveCategory(book: Book, input: Omit<Category, "id">, id?: strin
   };
 }
 
-export function removeCategory(book: Book, id: string): Book {
+export function removeCategory(book: Book, id: string, now = new Date()): Book {
   const category = book.categories.find((c) => c.id === id);
   if (!category) return book;
   if (!book.categories.some((c) => c.kind === category.kind && !c.archived && c.id !== id)) {
@@ -294,18 +337,26 @@ export function removeCategory(book: Book, id: string): Book {
   return {
     ...book,
     categories: used
-      ? book.categories.map((c) => (c.id === id ? { ...c, archived: true } : c))
-      : book.categories.filter((c) => c.id !== id),
+      ? book.categories.map((c) => (c === category ? { ...c, archived: true, updatedAt: stamp(c.updatedAt, now) } : c))
+      : book.categories.filter((c) => c !== category),
+    deleted: used ? book.deleted : markDeleted(book, category, now),
     changesSinceBackup: book.changesSinceBackup + 1,
   };
 }
 
-export function saveSettings(book: Book, change: Partial<Omit<Settings, "currency">>): Book {
+export function saveSettings(book: Book, change: Partial<Omit<Settings, "currency">>, now = new Date()): Book {
   const settings = { ...book.settings, ...change };
   settings.name = checkName([], settings.name);
   settings.email = settings.email.trim();
   if (!isEmail(settings.email)) throw new BookError("Enter a valid email address.");
-  return { ...book, settings };
+  // How soon to lock suits one device, not the person, so it is never sent to another.
+  if (Object.keys(change).every((key) => key === "autoLockMinutes")) return { ...book, settings };
+  return {
+    ...book,
+    settings,
+    settingsAt: stamp(book.settingsAt, now),
+    changesSinceBackup: book.changesSinceBackup + 1,
+  };
 }
 
 export function markBackedUp(book: Book, at: string, changesIncluded: number): Book {
@@ -317,8 +368,8 @@ export function markBackedUp(book: Book, at: string, changesIncluded: number): B
   };
 }
 
-export function isAutomatic({ to, server }: BackupPlan): boolean {
-  return to === "server" && Boolean(server);
+export function isAutomatic({ to, drive, server }: BackupPlan): boolean {
+  return to === "drive" ? Boolean(drive) : to === "server" && Boolean(server);
 }
 
 export function planBackup(book: Book, change: Partial<BackupPlan>): Book {
@@ -383,6 +434,16 @@ function oneOf<T>(value: unknown, allowed: readonly T[], what: string): T {
   return value as T;
 }
 
+/** Anything else would break the order that decides between two versions. */
+function time(value: unknown): string | undefined {
+  return typeof value === "string" && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(value) && Date.parse(value) ? value : undefined;
+}
+
+function changed(item: Raw): Pick<Item, "updatedAt"> {
+  const updatedAt = time(item.updatedAt);
+  return updatedAt ? { updatedAt } : {};
+}
+
 function uniqueIds(items: { id: string }[], what: string): void {
   if (new Set(items.map((i) => i.id)).size !== items.length) {
     throw new BookError(`This backup is damaged: ${what} are repeated.`);
@@ -419,6 +480,7 @@ export function readBook(value: unknown): Book {
       kind: oneOf(a.kind, ["cash", "bank", "card", "other"] as const, "an account type"),
       opening: a.opening as number,
       ...(a.archived === true && { archived: true }),
+      ...changed(a),
     };
   });
   const categories = list(raw.categories, "categories").map(
@@ -427,6 +489,7 @@ export function readBook(value: unknown): Book {
       name: text(c.name, "a category name"),
       kind: oneOf(c.kind, ["expense", "income"] as const, "a category type"),
       ...(c.archived === true && { archived: true }),
+      ...changed(c),
     }),
   );
   if (!accounts.some((a) => !a.archived)) {
@@ -462,13 +525,20 @@ export function readBook(value: unknown): Book {
   uniqueIds(accounts, "accounts");
   uniqueIds(categories, "categories");
   uniqueIds(entries, "entries");
+  const settingsAt = time(raw.settingsAt);
   return {
     version: 1,
+    // Older books have no id of their own. Every copy of one still has the same first account.
+    id: raw.id === undefined ? accounts[0]!.id : text(raw.id, "the book"),
     settings,
+    ...(settingsAt && { settingsAt }),
     accounts,
     categories: Number(raw.categorySet) >= CATEGORY_SET ? categories : addNewerCategories(categories),
     categorySet: CATEGORY_SET,
     entries,
+    deleted: Object.fromEntries(
+      Object.entries(raw.deleted === undefined ? {} : record(raw.deleted, "the list of deleted items")).filter(([, at]) => time(at)),
+    ) as Record<string, string>,
     lastBackupAt: typeof raw.lastBackupAt === "string" ? raw.lastBackupAt : null,
     changesSinceBackup: 0,
     // A file must not be able to choose where someone's records are sent.

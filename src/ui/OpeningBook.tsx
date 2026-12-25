@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { googleReturnFor } from "../storage/google";
 import { clamp, COUNT, css, FOLD, PAGE_ANGLE, pageColour, pageEnd, RIGHT_SHADE, spineShade, spread } from "./bookShape";
 import fan from "./fan.png";
 import { wantsMotion } from "./platform";
@@ -19,7 +20,8 @@ let opened = false;
 export function shouldOpen(): boolean {
   const first = !opened;
   opened = true;
-  return first && wantsMotion();
+  // Someone coming back from Google is half way through something.
+  return first && wantsMotion() && !googleReturnFor();
 }
 
 /** Gathers speed gently, then takes its time to come to rest. */

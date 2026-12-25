@@ -114,7 +114,7 @@ describe("private accounts on one phone", () => {
 
   it("asks again when an older account used a place that is gone", async () => {
     const server = { url: "https://pc.example/", key: "server-key" };
-    const old = { ...person("Asha"), backup: { to: "drive", drive: { refreshToken: "k" }, server } };
+    const old = { ...person("Asha"), backup: { to: "somewhere-old", server } };
     const session = await createProfile("123456", old as unknown as Book);
     expect((await unlock(session.id, "123456")).book.backup).toEqual({ server });
   });

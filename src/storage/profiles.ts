@@ -115,7 +115,7 @@ export async function unlock(
   }
   const stored = content as Book;
   // Accounts from older versions may have no plan, or one for a place that is no longer offered.
-  const { to, password, server } = stored.backup ?? {};
+  const { to, password, drive, server } = stored.backup ?? {};
   return {
     session: { id, key, revision: record.revision },
     // readBook resets everything about backups, which only suits restored files.
@@ -123,7 +123,8 @@ export async function unlock(
       ...readBook(stored),
       lastBackupAt: stored.lastBackupAt,
       changesSinceBackup: stored.changesSinceBackup,
-      backup: { to: BACKUP_PLACES.find((place) => place === to), password, server },
+      backup: { to: BACKUP_PLACES.find((place) => place === to), password, drive, server },
+      sync: stored.sync,
     },
   };
 }
