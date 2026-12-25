@@ -13,6 +13,7 @@ import { OpeningBook, shouldOpen } from "./OpeningBook";
 import { ErrorText, Field, PinField, useAction } from "./parts";
 import { DEVICE, isInstalled, isIOS, isSecure, keepStorage } from "./platform";
 import { locale } from "./store";
+import { Story } from "./Story";
 
 type OnOpen = (session: Session, book: Book) => void;
 type View =
@@ -60,62 +61,71 @@ export function Gate({ notice, onOpen }: { notice: string; onOpen: OnOpen }) {
       className={`gate${view.name === "list" ? " front" : ""}${opening ? " opening" : ""}`}
       onPointerDown={() => setOpening(false)}
     >
-      <header className="brand">
-        <OpeningBook opening={opening} onOpened={() => setOpening(false)} />
-        <h1><span className="total">MyLedger</span></h1>
-      </header>
-      {!isSecure ? (
-        <p className="card">Open MyLedger from its https:// address. Browsers only allow encrypted storage on secure pages.</p>
-      ) : failed ? (
-        <p className="card">This browser is not letting MyLedger store records. Turn off private browsing and open it again.</p>
-      ) : !profiles ? null : isIOS && !isInstalled && !useSafari ? (
-        <InstallFirst onSkip={() => setUseSafari(true)} hasProfiles={profiles.length > 0} />
-      ) : view.name === "list" ? (
-        <>
-          {notice && <p className="card" role="status">{notice}</p>}
-          {googleReturnFor() === "lost" && (
-            <p className="card" role="status">
-              Google Drive was not connected, because the sign-in took too long or came back to a different window. Try again from the
-              window you started in.
-            </p>
-          )}
-          {profiles.length > 0 ? (
-            <section className="card rows">
-              <h2>Whose book?</h2>
-              {profiles.map((p) => (
-                <button key={p.id} type="button" className="row" onClick={() => setView({ name: "unlock", profile: p })}>
-                  <span className="initial" aria-hidden="true">{[...p.name][0]?.toLocaleUpperCase()}</span>
-                  <span className="grow title">{p.name}</span>
-                  <Icon name="next" />
-                </button>
-              ))}
-            </section>
-          ) : (
-            <p className="lead">
-              Record what you spend and earn. See it by day, week, month or year, and keep a copy wherever you choose.
-            </p>
-          )}
-          <button type="button" className={profiles.length ? "secondary" : "primary"} onClick={() => setView({ name: "create" })}>
-            {profiles.length ? "Add another person" : "Create your account"}
-          </button>
-          <button type="button" className={profiles.length ? "quiet" : "secondary"} onClick={() => setView({ name: "join" })}>
-            Use my account from another device
-          </button>
-          <button type="button" className="quiet" onClick={() => setView({ name: "restore" })}>Restore from a backup</button>
-          <InstallButton look="quiet" />
-        </>
-      ) : view.name === "create" ? (
-        <Create onOpen={onOpen} onBack={toList} />
-      ) : view.name === "join" ? (
-        <Join onOpen={onOpen} onBack={toList} />
-      ) : view.name === "restore" ? (
-        <Restore onOpen={onOpen} onBack={toList} onDrive={() => setView({ name: "join" })} />
-      ) : view.name === "unlock" ? (
-        <Unlock profile={view.profile} onOpen={onOpen} onBack={toList} onForgot={() => setView({ name: "forgot", profile: view.profile })} />
-      ) : (
-        <Forgot profile={view.profile} onBack={toList} onRestore={() => setView({ name: "restore" })} />
-      )}
-      {["list", "join", "restore"].includes(view.name) && <a className="small-link" href="./privacy/">Privacy policy</a>}
+      <div className="story">
+        <header className="brand">
+          <OpeningBook opening={opening} onOpened={() => setOpening(false)} />
+          <h1><span className="total">MyLedger</span></h1>
+        </header>
+        <Story />
+      </div>
+      <div className="panel">
+        {!isSecure ? (
+          <p className="card">Open MyLedger from its https:// address. Browsers only allow encrypted storage on secure pages.</p>
+        ) : failed ? (
+          <p className="card">This browser is not letting MyLedger store records. Turn off private browsing and open it again.</p>
+        ) : !profiles ? null : isIOS && !isInstalled && !useSafari ? (
+          <InstallFirst onSkip={() => setUseSafari(true)} hasProfiles={profiles.length > 0} />
+        ) : view.name === "list" ? (
+          <>
+            {notice && <p className="card" role="status">{notice}</p>}
+            {googleReturnFor() === "lost" && (
+              <p className="card" role="status">
+                Google Drive was not connected, because the sign-in took too long or came back to a different window. Try again from the
+                window you started in.
+              </p>
+            )}
+            {profiles.length > 0 ? (
+              <section className="card rows">
+                <h2>Whose book?</h2>
+                {profiles.map((p) => (
+                  <button key={p.id} type="button" className="row" onClick={() => setView({ name: "unlock", profile: p })}>
+                    <span className="initial" aria-hidden="true">{[...p.name][0]?.toLocaleUpperCase()}</span>
+                    <span className="grow title">{p.name}</span>
+                    <Icon name="next" />
+                  </button>
+                ))}
+              </section>
+            ) : (
+              <>
+                <h2 className="start">Start your ledger</h2>
+                <p className="start">It is free, and there is nothing to sign up for. Your account is made on this {DEVICE}, and only you know its PIN.</p>
+                <p className="lead">
+                  Record what you spend and earn. See it by day, week, month or year, and keep a copy wherever you choose.
+                </p>
+              </>
+            )}
+            <button type="button" className={profiles.length ? "secondary" : "primary"} onClick={() => setView({ name: "create" })}>
+              {profiles.length ? "Add another person" : "Create your account"}
+            </button>
+            <button type="button" className={profiles.length ? "quiet" : "secondary"} onClick={() => setView({ name: "join" })}>
+              Use my account from another device
+            </button>
+            <button type="button" className="quiet" onClick={() => setView({ name: "restore" })}>Restore from a backup</button>
+            <InstallButton look="quiet" />
+          </>
+        ) : view.name === "create" ? (
+          <Create onOpen={onOpen} onBack={toList} />
+        ) : view.name === "join" ? (
+          <Join onOpen={onOpen} onBack={toList} />
+        ) : view.name === "restore" ? (
+          <Restore onOpen={onOpen} onBack={toList} onDrive={() => setView({ name: "join" })} />
+        ) : view.name === "unlock" ? (
+          <Unlock profile={view.profile} onOpen={onOpen} onBack={toList} onForgot={() => setView({ name: "forgot", profile: view.profile })} />
+        ) : (
+          <Forgot profile={view.profile} onBack={toList} onRestore={() => setView({ name: "restore" })} />
+        )}
+        {["list", "join", "restore"].includes(view.name) && <a className="small-link" href="./privacy/">Privacy policy</a>}
+      </div>
     </div>
   );
 }
