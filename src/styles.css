@@ -127,7 +127,7 @@ main > *, .split > div > * { grid-column: text; }
 .gate .card { color: var(--ink); }
 /* On a phone these two are not there, and what only a computer has room for is hidden. */
 .story, .panel { display: contents; }
-.pitch, .sample, .facts, .start { display: none; }
+.pitch, .habit, .facts, .start { display: none; }
 .circling { position: fixed; inset: 0; z-index: 10; touch-action: none; }
 .circling > * { position: absolute; inset: 0; width: 100%; height: 100%; will-change: opacity; }
 /* Only one sunrise book at a time: the one on the page waits for the moving one to land on it. */
@@ -451,7 +451,7 @@ details table { font-size: 0.875rem; }
   .story {
     display: grid; grid-template: auto auto auto 1fr / minmax(0, 1fr) auto; align-content: start; isolation: isolate; container-type: inline-size;
     background: linear-gradient(168deg, var(--cloth), var(--cloth-deep)); color: var(--on-cloth);
-    --fan: min(56cqi, 58vh, 620px);
+    --fan: min(56cqi, 55vh, 620px);
   }
   .brand { display: contents; }
   .brand h1, .front .brand h1 { grid-column: 1 / -1; justify-self: start; font-size: min(16.5cqi, 15vh, 10rem); font-weight: 800; letter-spacing: -0.035em; line-height: 0.94; }
@@ -461,26 +461,30 @@ details table { font-size: 0.875rem; }
   .opening .brand::before { grid-area: 2 / 2; width: calc(var(--fan) * 1.7); translate: -50% -24%; }
   .pitch { display: block; grid-area: 2 / 1; align-self: center; padding: 14px 24px 18px 0; font: 500 clamp(1.125rem, min(2.7cqi, 3.2vh), 1.875rem)/1.35 var(--display); text-wrap: pretty; }
 
-  .sample {
-    display: grid; grid-area: 3 / 1 / auto / -1; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.05fr); gap: 20px clamp(20px, 3cqi, 40px); position: relative; z-index: 1;
-    padding: clamp(14px, 2.4vh, 24px) clamp(18px, 2.4cqi, 28px); border-radius: 24px; background: var(--card); color: var(--ink); box-shadow: 0 -10px 30px rgb(3 16 11 / 0.22), 0 18px 40px rgb(3 16 11 / 0.28);
+  /* A page of the book: a square for every day of the year, from pale to deep as the money adds up */
+  .habit {
+    --paper: #fff4e4; --paper-ink: #2b1a12; --paper-soft: #6d5546; --empty: #f3dfc8; --from: #fbc596; --to: #c23d17;
+    display: grid; grid-area: 3 / 1 / auto / -1; grid-template-columns: minmax(0, 1fr) clamp(200px, 25cqi, 340px); align-items: center; gap: 14px clamp(24px, 3.4cqi, 48px); position: relative; z-index: 1;
+    padding: clamp(14px, 2.3vh, 26px) clamp(20px, 2.6cqi, 32px); border-radius: 24px; background: var(--paper); color: var(--paper-ink); box-shadow: 0 -10px 30px rgb(3 16 11 / 0.22), 0 18px 40px rgb(3 16 11 / 0.28);
   }
-  .sample figcaption, .sample dt, .sample small { color: var(--muted); font-size: 0.8125rem; }
-  .sample dl { display: grid; grid-template-columns: auto auto; gap: clamp(6px, 1.4vh, 14px) 22px; margin-top: 6px; }
-  .sample .left { grid-column: 1 / -1; margin-bottom: 6px; }
-  .sample dd { font-weight: 650; font-size: 1.125rem; font-variant-numeric: tabular-nums; }
-  .sample .left dd { font: 700 2.375rem/1.2 var(--display); letter-spacing: -0.03em; }
-  .sample .income:not(.tile) { color: var(--income-text); }
-  .sample .expense:not(.tile) { color: var(--expense-text); }
-  .week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; min-height: 132px; padding-top: 20px; }
-  .week span { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 6px; justify-items: center; position: relative; }
-  .week i { align-self: end; width: min(100%, 24px); border-radius: 5px 5px 0 0; background: var(--expense); }
-  .week b { position: absolute; top: -20px; font-size: 0.8125rem; }
-  .sample ul { list-style: none; padding: 0; display: grid; gap: 8px; align-content: space-between; }
-  .sample li { display: flex; align-items: center; gap: 12px; font-variant-numeric: tabular-nums; }
-  .sample li > span:nth-child(2) { flex: 1; min-width: 0; line-height: 1.3; }
-  .sample li small { display: block; }
-
+  .habit > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; }
+  .gate .habit h2 { margin-bottom: 4px; font-size: 1.375rem; font-weight: 700; }
+  .habit p, .habit label, .months { color: var(--paper-soft); font-size: 0.8125rem; }
+  .habit p { font-variant-numeric: tabular-nums; }
+  .habit .sum { color: var(--paper-ink); font: 750 min(2.75rem, calc(44cqi / var(--length)))/1.1 var(--display); letter-spacing: -0.03em; white-space: nowrap; }
+  .sum .total { display: inline-block; }
+  .habit label { display: grid; margin-top: 4px; font-weight: 600; }
+  .habit input {
+    -webkit-appearance: none; appearance: none; width: 100%; height: 28px; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 14px; cursor: pointer;
+    background: linear-gradient(var(--to), var(--to)) 0 50% / calc(11px + (100% - 22px) * var(--at)) 6px no-repeat, linear-gradient(var(--empty), var(--empty)) 50% / 100% 6px no-repeat;
+  }
+  .habit input::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; border: 4px solid var(--paper); border-radius: 50%; background: var(--to); box-shadow: 0 0 0 2px var(--to); }
+  .habit input::-moz-range-thumb { box-sizing: border-box; width: 22px; height: 22px; border: 4px solid var(--paper); border-radius: 50%; background: var(--to); box-shadow: 0 0 0 2px var(--to); }
+  .days, .months { display: grid; grid-template-columns: repeat(53, minmax(0, 1fr)); column-gap: 2px; }
+  .days { grid-template-rows: repeat(7, auto); grid-auto-flow: column; row-gap: 2px; cursor: crosshair; touch-action: pan-y; }
+  .days i { aspect-ratio: 1; border-radius: 22%; background: var(--empty); }
+  .days .on { background: color-mix(in oklab, var(--to) var(--p), var(--from)); }
+  .months { line-height: 1.3; white-space: nowrap; }
   .facts { list-style: none; padding: clamp(16px, 3vh, 40px) 0 0; display: grid; grid-area: 4 / 1 / auto / -1; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(10px, 2vh, 28px) clamp(18px, 2.6cqi, 36px); align-content: space-evenly; }
   .facts li { display: flex; gap: 12px; color: var(--on-cloth-soft); font-size: 0.9375rem; line-height: 1.4; }
   .facts .icon { width: 28px; height: 28px; color: var(--sun); }
@@ -515,15 +519,14 @@ details table { font-size: 0.875rem; }
 /* Narrower green side: the example keeps its figures and chart, and the details sit two by two. */
 @container (max-width: 720px) {
   .brand .book { --fan: 50cqi; }
-  .sample { grid-template-columns: auto minmax(0, 1fr); }
-  .sample ul { display: none; }
+  .habit { grid-template-columns: minmax(0, 1fr); }
+  .habit .come-to { grid-template-columns: auto minmax(0, 1fr); column-gap: 32px; }
+  .come-to label { grid-area: 1 / 2 / span 2; align-self: center; }
   .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 /* A small laptop, where the browser's own bars leave little height */
 @media (min-width: 1100px) and (min-height: 540px) and (max-height: 719px) {
   .story { --fan: min(50cqi, 50vh); padding-block: 20px; }
-  .week { min-height: 112px; }
-  .sample .left dd { font-size: 2rem; }
   .facts li { font-size: 0.875rem; line-height: 1.35; }
   .facts b { font-size: 1rem; }
 }
@@ -535,16 +538,16 @@ details table { font-size: 0.875rem; }
   .brand h1, .front .brand h1 { font-size: 14rem; }
   .brand .total { border-bottom-width: 14px; }
   .pitch { font-size: 2.5rem; }
-  .sample { grid-template-columns: auto minmax(0, 1.2fr) minmax(0, 0.9fr); padding: 36px 40px; }
-  .sample figcaption, .sample dt, .sample small, .week b { font-size: 1.0625rem; }
-  .sample dd, .sample li { font-size: 1.375rem; }
-  .sample .left dd { font-size: 3.5rem; }
-  .week { min-height: 220px; }
-  .week i { width: 40px; }
-  .week b { top: -26px; }
+  .habit { grid-template-columns: minmax(0, 1fr) 440px; padding: 40px 48px; }
+  .gate .habit h2 { font-size: 2rem; }
+  .habit p, .habit label, .months { font-size: 1.125rem; }
+  .habit .sum { font-size: min(4.5rem, calc(780px / var(--length))); }
   .facts li { font-size: 1.25rem; gap: 18px; }
   .facts b { font-size: 1.5rem; }
   .facts .icon { width: 40px; height: 40px; }
   .panel h2 { font-size: 3.5rem; }
   p.start { font-size: 1.375rem; }
+}
+@media (prefers-color-scheme: dark) and (min-width: 900px) and (min-height: 540px) {
+  .habit { --paper: #04150f; --paper-ink: #fff4e4; --paper-soft: #b9d3c6; --empty: #16332a; --from: #a93a17; --to: #ffe2c2; }
 }

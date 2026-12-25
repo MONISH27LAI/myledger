@@ -66,7 +66,7 @@ export function Gate({ notice, onOpen }: { notice: string; onOpen: OnOpen }) {
           <OpeningBook opening={opening} onOpened={() => setOpening(false)} />
           <h1><span className="total">MyLedger</span></h1>
         </header>
-        <Story />
+        <Story opening={opening} />
       </div>
       <div className="panel">
         {!isSecure ? (
