@@ -121,7 +121,9 @@ export async function syncBook(
   }
 
   let now: Book | undefined;
+  let locked = true;
   await update((book) => {
+    locked = false;
     // The place was changed meanwhile, or another book is open: leave it alone.
     if (book.id !== from.id || book.backup !== from.backup) return book;
     const merged = books.reduce(mergeBooks, book);
@@ -129,6 +131,8 @@ export async function syncBook(
     now = merged.sync ? merged : { ...merged, sync: { device } };
     return now;
   });
+  // Locked since the round began: nothing can be taken in, but this device's own changes can still go out.
+  if (locked && from.sync) now = from;
   // A readable copy beside a locked one would defeat its password, so wait for it.
   if (!now || (result.lockedBy && !password)) return result;
 

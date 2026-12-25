@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { isAutomatic, markBackedUp, planBackup, type BackupPlace } from "../core/book";
 import { today } from "../core/dates";
 import { entriesToCsv, mailtoUrl } from "../core/export";
@@ -6,7 +6,7 @@ import { writeBackup } from "../storage/backup";
 import { checkServer } from "../storage/destinations";
 import { connectGoogle } from "../storage/google";
 import { useAutoBackup } from "./AutoBackup";
-import type { IconName } from "./icons";
+import { Icon, type IconName } from "./icons";
 import { Choice, ErrorText, Field, Sheet, useAction } from "./parts";
 import { backupFile, canChooseFolder, canShare, csvFile, DEVICE, isIOS, isPhone, saveFiles, sendFiles } from "./platform";
 import { locale, useBook } from "./store";
@@ -104,8 +104,8 @@ function InStep() {
   return (
     <>
       <p>
-        MyLedger saves to your Google Drive a few seconds after each change, and looks there for changes from your other devices. It
-        does this whenever it is open and online.
+        MyLedger saves to your Google Drive right after every change, and looks there every few seconds for changes from your other
+        devices. It does this whenever it is open and online.
       </p>
       {others.length > 0 ? (
         <div>
@@ -148,7 +148,7 @@ function Server() {
   if (server) {
     return (
       <>
-        <p>MyLedger backs up by itself to {new URL(server.url).host}, a few seconds after each change, whenever it is open and online.</p>
+        <p>MyLedger backs up by itself to {new URL(server.url).host}, right after every change, whenever it is open and online.</p>
         <Automatic />
         <button type="button" className="quiet danger-text" disabled={busy} onClick={() => void run(() => update((b) => planBackup(b, { server: undefined })))}>
           Disconnect this server
@@ -358,6 +358,35 @@ export function CopyAddress({ email }: { email: string }) {
       >
         {state}
       </button>
+    </p>
+  );
+}
+
+const online = {
+  get: () => navigator.onLine,
+  subscribe(changed: () => void) {
+    addEventListener("online", changed);
+    addEventListener("offline", changed);
+    return () => {
+      removeEventListener("online", changed);
+      removeEventListener("offline", changed);
+    };
+  },
+};
+
+/** Under the balance: whether the latest change has left this device yet. Only for places that need no tap. */
+export function SyncLine() {
+  const { book } = useBook();
+  const { error, lockedBy } = useAutoBackup();
+  const isOnline = useSyncExternalStore(online.subscribe, online.get);
+  if (!isAutomatic(book.backup) || lockedBy) return null;
+  const [done, doing, verb] = book.backup.to === "drive"
+    ? ["All changes synced", "Syncing…", "sync"]
+    : ["All changes backed up", "Backing up…", "back up"];
+  return (
+    <p className="sync-line">
+      <Icon name="cloud" />
+      {!book.changesSinceBackup ? done : !isOnline ? `Will ${verb} when you are online` : error ? `Could not ${verb} yet. Trying again` : doing}
     </p>
   );
 }

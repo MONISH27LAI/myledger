@@ -7,12 +7,15 @@ import { forgetCopies, listDriveBooks, openDriveBook, syncBook, type DriveBook, 
 import { DEVICE_NAME } from "./platform";
 import { useBook } from "./store";
 
-/** Long enough to gather a few quick entries, short enough to finish before the app is closed. */
-const SOON_MS = 3000;
+/** Every change goes out at once. This only lets the screen settle first. */
+const SOON_MS = 300;
 const RETRY_MS = 60_000;
 const SLOWEST_RETRY_MS = 15 * 60_000;
 /** How often an open app looks for changes from the person's other devices */
-const LOOK_MS = 30_000;
+const LOOK_MS = 10_000;
+
+/** Rounds take turns, even across a lock, so an older copy can never land on top of a newer one. */
+let finishing: Promise<void> = Promise.resolve();
 
 interface AutoBackupState {
   busy: boolean;
@@ -55,7 +58,7 @@ export function AutoBackup({ children }: { children: ReactNode }) {
   const open = useRef(true);
 
   const backUpNow = useCallback(() => {
-    running.current ??= (async () => {
+    running.current ??= finishing = finishing.catch(() => {}).then(async () => {
       const { book: from, update: save, toast: say } = latest.current;
       const { to } = from.backup;
       setBusy(true);
@@ -87,7 +90,7 @@ export function AutoBackup({ children }: { children: ReactNode }) {
         setBusy(false);
         if (!open.current) forgetCopies();
       }
-    })();
+    });
     return running.current;
   }, [profileId]);
 
@@ -127,14 +130,18 @@ export function AutoBackup({ children }: { children: ReactNode }) {
     };
   }, [syncing, book.backup, backUpNow]);
 
-  // Locking the app must leave nothing readable behind.
+  // Locking the app must leave nothing readable behind, but a change made just before it still goes out.
   useEffect(() => {
     open.current = true;
     return () => {
       open.current = false;
-      forgetCopies();
+      const { book: last } = latest.current;
+      if (!isAutomatic(last.backup) || !last.changesSinceBackup) return forgetCopies();
+      // A round under way may have started before the last change, so it needs one of its own.
+      running.current = null;
+      void backUpNow();
     };
-  }, []);
+  }, [backUpNow]);
 
   const connect = useCallback(async (refreshToken: string, change: (book: Book) => Book = (b) => b, password?: string) => {
     await latest.current.update((b) => planBackup(change(b), { to: "drive", drive: { refreshToken }, ...(password && { password }) }));

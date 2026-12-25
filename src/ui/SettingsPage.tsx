@@ -25,6 +25,8 @@ export function SettingsPage() {
   const { settings } = book;
   const [panel, setPanel] = useState<Panel | null>(null);
   const { error, run } = useAction();
+  // Takes the value, not the event: by the time a save runs, the box shows the old choice again.
+  const change = (to: Parameters<typeof saveSettings>[1]) => void run(() => update((b) => saveSettings(b, to)));
   const close = () => setPanel(null);
   const link = (id: Panel, icon: IconName, title: string, details: string) => (
     <button type="button" className="row" onClick={() => setPanel(id)}>
@@ -75,21 +77,21 @@ export function SettingsPage() {
           <div className="card">
             <Field label="Week starts on">
               {(id) => (
-                <select id={id} value={settings.weekStart} onChange={(e) => void run(() => update((b) => saveSettings(b, { weekStart: Number(e.target.value) })))}>
+                <select id={id} value={settings.weekStart} onChange={(e) => change({ weekStart: Number(e.target.value) })}>
                   <option value={1}>Monday</option><option value={0}>Sunday</option><option value={6}>Saturday</option>
                 </select>
               )}
             </Field>
             <Field label="Year starts in" hint="Choose April for an April to March financial year.">
               {(id) => (
-                <select id={id} value={settings.yearStartMonth} onChange={(e) => void run(() => update((b) => saveSettings(b, { yearStartMonth: Number(e.target.value) })))}>
+                <select id={id} value={settings.yearStartMonth} onChange={(e) => change({ yearStartMonth: Number(e.target.value) })}>
                   {MONTHS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
                 </select>
               )}
             </Field>
             <Field label="Lock when not used for">
               {(id) => (
-                <select id={id} value={settings.autoLockMinutes} onChange={(e) => void run(() => update((b) => saveSettings(b, { autoLockMinutes: Number(e.target.value) })))}>
+                <select id={id} value={settings.autoLockMinutes} onChange={(e) => change({ autoLockMinutes: Number(e.target.value) })}>
                   <option value={1}>1 minute</option><option value={5}>5 minutes</option><option value={15}>15 minutes</option>
                 </select>
               )}

@@ -216,6 +216,28 @@ describe("a phone and a computer sharing one Google Drive", () => {
     expect(computer.amounts).toEqual([1, 2, 3, 100]);
   });
 
+  it("still sends a change when the app locks during the round", async () => {
+    const { phone, computer } = await pair();
+    computer.spend(7);
+    await computer.sync();
+    phone.spend(5);
+    await syncBook(phone.book, async () => {}, phone.name);
+    await computer.sync();
+    expect(computer.amounts).toEqual([5, 7, 100]);
+    // Nothing was marked as sent, so the next unlock tidies up without a second file.
+    expect(phone.book.changesSinceBackup).toBeGreaterThan(0);
+    await phone.sync();
+    expect(phone.amounts).toEqual([5, 7, 100]);
+    expect((await listDriveBooks(refreshToken))[0]!.copies).toHaveLength(2);
+  });
+
+  it("makes no file for a device that locked before its first round", async () => {
+    const phone = new Device("iPhone", newBook());
+    phone.spend(5);
+    await syncBook(phone.book, async () => {}, phone.name);
+    expect(await listDriveBooks(refreshToken)).toEqual([]);
+  });
+
   it("stops if Drive is disconnected during a round", async () => {
     const { phone } = await pair();
     phone.spend(1);

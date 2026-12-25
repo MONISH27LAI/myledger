@@ -43,6 +43,7 @@ async function callServer(server: Server, method: string, name: string, body?: s
       body,
       headers: { authorization: `Bearer ${server.key}`, ...(body && { "content-type": "application/json" }) },
       credentials: "omit",
+      signal: AbortSignal.timeout(120_000),
       redirect: "error",
     });
   } catch {

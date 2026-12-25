@@ -34,7 +34,8 @@ export interface DriveCopy {
 
 async function reach(url: string, init?: RequestInit): Promise<Response> {
   try {
-    return await fetch(url, init);
+    // Without a limit, one request that never ends would hold up every later one.
+    return await fetch(url, { ...init, signal: AbortSignal.timeout(120_000) });
   } catch {
     throw new BookError("There is no connection right now.");
   }

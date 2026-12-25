@@ -112,6 +112,8 @@ main > *, .split > div > * { grid-column: text; }
 .cover .balance > span { color: var(--on-cloth-soft); }
 .cover .balance { display: grid; gap: 4px; justify-items: start; }
 /* The pages rise from behind the card that overlaps the cover. */
+.sync-line { display: flex; align-items: center; gap: 6px; margin-top: 6px; color: var(--on-cloth-soft); font-size: 0.875rem; }
+.sync-line .icon { width: 18px; height: 18px; }
 .cover.sunny { padding-bottom: 148px; }
 .cover .sun { position: absolute; z-index: 0; right: max(-24px, calc(50% - 264px)); bottom: 36px; width: 236px; height: auto; }
 .cover + .figures { margin-top: -58px; }

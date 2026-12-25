@@ -46,7 +46,7 @@ An iPhone or iPad needs version 16.4 or later.
 2. On the other device, open MyLedger and choose **Use my account from another device**. Sign in to the same Google account,
    pick your name and set a PIN for that device.
 
-A change on one device appears on the other within about half a minute while MyLedger is open and online on both. Otherwise it
+A change on one device appears on the other within a few seconds while MyLedger is open and online on both. Otherwise it
 arrives when each is next open. Both can be used offline.
 
 If the same entry is changed on both before they meet, the latest change is kept. A deletion counts as a change. If you
@@ -70,9 +70,9 @@ Each person picks a place when they create their account, and can change it unde
 
 | Place | By itself? | What happens |
 | --- | --- | --- |
-| Google Drive | Yes | A few seconds after each change, while MyLedger is open and online. Also keeps your devices in step |
+| Google Drive | Yes | Right after every change, while MyLedger is open and online. Also keeps your devices in step |
 | Phone, PC or cloud drive | One tap | You pick the folder. On an iPhone, **Save to Files** offers the phone, iCloud Drive and other apps you have added to Files. On a computer, Chrome and Edge ask for a folder and other browsers use Downloads |
-| My server | Yes | A few seconds after each change, while MyLedger is open and online |
+| My server | Yes | Right after every change, while MyLedger is open and online |
 | Email | One tap | Through the share sheet, then you press Send |
 
 An iPhone does not let a web app work while it is closed, or write files without a tap. Changes that could not be sent

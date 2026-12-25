@@ -4,7 +4,7 @@ import { addDays, formatDate, periodFor, today } from "../core/dates";
 import { TYPE_LABEL } from "../core/export";
 import { toPlainDecimal } from "../core/money";
 import { weekUpTo } from "../core/reports";
-import { BackupNotice, BackupSheet } from "./BackupSheet";
+import { BackupNotice, BackupSheet, SyncLine } from "./BackupSheet";
 import { BarChart } from "./Chart";
 import { EntryForm } from "./EntryForm";
 import { categoryIcon, Icon, Tile } from "./icons";
@@ -74,6 +74,7 @@ export function Entries({ onAdd }: { onAdd: () => void }) {
     <>
       <Cover title={`${book.settings.name}'s ledger`} sun>
         <p className="balance"><span>Balance</span><BigMoney minor={totals.balance} currency={currency} /></p>
+        <SyncLine />
       </Cover>
       <dl className="card figures">
         <div><dt>Spent today</dt><dd><Money minor={totals.spentToday} currency={currency} /></dd></div>
