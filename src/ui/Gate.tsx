@@ -1,11 +1,9 @@
 import { useEffect, useState } from "react";
-import { BookError, createBook, LIMITS, planBackup, type Book } from "../core/book";
-import { formatDate } from "../core/dates";
+import { BookError, createBook, LIMITS, planBackup, type BackupPlace, type Book } from "../core/book";
 import { currencyList, guessCurrency } from "../core/money";
 import { PasswordNeededError, readBackup } from "../storage/backup";
-import { readBackupName } from "../storage/destinations";
-import { claimGoogleReturn, connectGoogle, googleReturnFor, listDriveBackups, readFromDrive, type DriveFile } from "../storage/google";
 import { checkPin, createProfile, listProfiles, removeProfile, unlock, type ProfileInfo, type Session } from "../storage/profiles";
+import { PlaceChoice, PlaceHint } from "./BackupSheet";
 import { Icon } from "./icons";
 import { OpeningBook, shouldOpen } from "./OpeningBook";
 import { ErrorText, Field, PinField, useAction } from "./parts";
@@ -23,18 +21,12 @@ type View =
 export function Gate({ notice, onOpen }: { notice: string; onOpen: OnOpen }) {
   const [profiles, setProfiles] = useState<ProfileInfo[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const [view, setView] = useState<View>(googleReturnFor() === "restore" ? { name: "restore" } : { name: "list" });
+  const [view, setView] = useState<View>({ name: "list" });
   const [useSafari, setUseSafari] = useState(false);
-  const [opening, setOpening] = useState(() => view.name === "list" && shouldOpen());
+  const [opening, setOpening] = useState(shouldOpen);
   const refresh = () => listProfiles().then(setProfiles, () => setFailed(true));
   useEffect(() => {
-    if (!isSecure) return;
-    // Back from connecting Google Drive: only that person's PIN can finish it.
-    void refresh();
-    void listProfiles().then((all) => {
-      const profile = all.find((p) => p.id === googleReturnFor());
-      if (profile) setView({ name: "unlock", profile });
-    }, () => {});
+    if (isSecure) void refresh();
   }, []);
   const toList = () => {
     void refresh();
@@ -60,12 +52,6 @@ export function Gate({ notice, onOpen }: { notice: string; onOpen: OnOpen }) {
       ) : view.name === "list" ? (
         <>
           {notice && <p className="card" role="status">{notice}</p>}
-          {googleReturnFor() === "lost" && (
-            <p className="card" role="status">
-              Google Drive was not connected, because the sign-in took too long or came back to a different window. Open MyLedger from
-              its own icon and connect again.
-            </p>
-          )}
           {profiles.length > 0 ? (
             <section className="card rows">
               <h2>Whose book?</h2>
@@ -79,7 +65,7 @@ export function Gate({ notice, onOpen }: { notice: string; onOpen: OnOpen }) {
             </section>
           ) : (
             <p className="lead">
-              Record what you spend and earn. See it by day, week, month or year, and keep a copy in your own Google Drive or email.
+              Record what you spend and earn. See it by day, week, month or year, and keep a copy wherever you choose.
             </p>
           )}
           <button type="button" className={profiles.length ? "secondary" : "primary"} onClick={() => setView({ name: "create" })}>
@@ -141,6 +127,7 @@ function Create({ onOpen, onBack }: { onOpen: OnOpen; onBack: () => void }) {
   const [currency, setCurrency] = useState(() => guessCurrency(locale));
   const [pin, setPin] = useState("");
   const [again, setAgain] = useState("");
+  const [to, setTo] = useState<BackupPlace>();
   const { busy, error, onSubmit } = useAction();
   const names = new Intl.DisplayNames(locale, { type: "currency" });
 
@@ -148,7 +135,8 @@ function Create({ onOpen, onBack }: { onOpen: OnOpen; onBack: () => void }) {
     <form
       className="card"
       onSubmit={onSubmit(async () => {
-        const book = createBook({ name, email, currency });
+        if (!to) throw new BookError("Choose where to keep your backups. You can change it later.");
+        const book = planBackup(createBook({ name, email, currency }), { to });
         checkNewPin(pin, again);
         const session = await createProfile(pin, book);
         keepStorage();
@@ -169,6 +157,10 @@ function Create({ onOpen, onBack }: { onOpen: OnOpen; onBack: () => void }) {
           </select>
         )}
       </Field>
+      <div className="field">
+        <PlaceChoice value={to} onChange={setTo} />
+        <PlaceHint to={to} />
+      </div>
       <NewPin pin={pin} again={again} onPin={setPin} onAgain={setAgain} />
       <ErrorText>{error}</ErrorText>
       <button className="primary" disabled={busy}>{busy ? "Creating…" : "Create account"}</button>
@@ -194,7 +186,6 @@ function Unlock({ profile, onOpen, onBack, onForgot }: { profile: ProfileInfo; o
       })}
     >
       <h2>{profile.name}</h2>
-      {googleReturnFor() === profile.id && <p>Enter your PIN to finish connecting Google Drive.</p>}
       <PinField label="PIN" value={pin} onChange={setPin} autoFocus />
       <ErrorText>{error}</ErrorText>
       <button className="primary" disabled={busy || !pin}>{busy ? "Opening…" : "Unlock"}</button>
@@ -212,7 +203,7 @@ function Forgot({ profile, onBack, onRestore }: { profile: ProfileInfo; onBack: 
   return (
     <section className="card">
       <h2>Forgot your PIN</h2>
-      <p>The PIN is the key to your records, so it cannot be reset. Your way back in is your last backup, in Google Drive or wherever you keep it.</p>
+      <p>The PIN is the key to your records, so it cannot be reset. Your way back in is your last backup, wherever you keep it.</p>
       <button type="button" className="primary" onClick={onRestore}>Restore from a backup</button>
       <form
         className="danger-zone"
@@ -233,13 +224,6 @@ function Forgot({ profile, onBack, onRestore }: { profile: ProfileInfo; onBack: 
   );
 }
 
-function backupTitle(file: string): string {
-  const known = readBackupName(file);
-  if (!known) return file;
-  const month = formatDate(`${known.month}-01`, { month: "long", year: "numeric" }, locale);
-  return known.person ? `${known.person}, ${month}` : month;
-}
-
 function Restore({ onOpen, onBack }: { onOpen: OnOpen; onBack: () => void }) {
   const [content, setContent] = useState("");
   const [locked, setLocked] = useState(false);
@@ -247,24 +231,11 @@ function Restore({ onOpen, onBack }: { onOpen: OnOpen; onBack: () => void }) {
   const [book, setBook] = useState<Book | null>(null);
   const [pin, setPin] = useState("");
   const [again, setAgain] = useState("");
-  const [refreshToken, setRefreshToken] = useState("");
-  const [found, setFound] = useState<DriveFile[] | null>(null);
   const { busy, error, run, onSubmit } = useAction();
-
-  useEffect(() => {
-    const connected = claimGoogleReturn("restore");
-    if (!connected) return;
-    void run(async () => {
-      const token = await connected;
-      setRefreshToken(token);
-      setFound(await listDriveBackups(token));
-    });
-  }, []);
 
   async function open(text: string) {
     setContent(text);
     setLocked(false);
-    // Kept only for the file it opens, because it goes on to lock later backups.
     setPassword("");
     await read(text);
   }
@@ -284,13 +255,9 @@ function Restore({ onOpen, onBack }: { onOpen: OnOpen; onBack: () => void }) {
       onSubmit={onSubmit(async () => {
         if (!book) return read(content, password);
         checkNewPin(pin, again);
-        // Carry on backing up to the same Drive, still locked if this backup was.
-        const mine = refreshToken
-          ? planBackup(book, { drive: { refreshToken }, password: password || undefined })
-          : book;
-        const session = await createProfile(pin, mine);
+        const session = await createProfile(pin, book);
         keepStorage();
-        onOpen(session, mine);
+        onOpen(session, book);
       })}
     >
       <h2>Restore from a backup</h2>
@@ -306,30 +273,7 @@ function Restore({ onOpen, onBack }: { onOpen: OnOpen; onBack: () => void }) {
         </>
       ) : (
         <>
-          {found ? (
-            found.length ? (
-              <div className="rows">
-                {found.map((f) => (
-                  <button key={f.id} type="button" className="row" disabled={busy} onClick={() => void run(async () => open(await readFromDrive(refreshToken, f.id)))}>
-                    <Icon name="cloud" />
-                    <span className="grow">
-                      <span className="title">{backupTitle(f.name)}</span>
-                      <span className="details">Saved {new Date(f.modifiedTime).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" })}</span>
-                    </span>
-                    <Icon name="next" />
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <p>That Google Drive has no MyLedger backups. If you use another Google account, look there.</p>
-            )
-          ) : null}
-          {!found?.length && (
-            <button type="button" className="primary" disabled={busy} onClick={() => void run(() => connectGoogle("restore"))}>
-              {busy ? "Looking…" : "Look in Google Drive"}
-            </button>
-          )}
-          <Field label="Or choose a backup file" hint="It starts with myledger-backup, or daybook-backup if it is an older one. If it is in your email, save it from the message first.">
+          <Field label="Choose a backup file" hint="It starts with myledger-backup, or daybook-backup if it is an older one. If it is in your email, save it from the message first.">
             {(id) => (
               <input
                 id={id} type="file"

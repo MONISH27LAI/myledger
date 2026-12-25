@@ -72,7 +72,7 @@ describe("private accounts on one phone", () => {
   });
 
   it("keeps the backup plan on the phone, unreadable, through a PIN change", async () => {
-    const book = planBackup(person("Asha"), { drive: { refreshToken: "lasting-key" } });
+    const book = planBackup(person("Asha"), { to: "server", server: { url: "https://pc.example/", key: "lasting-key" } });
     const session = await createProfile("123456", book);
     expect((await unlock(session.id, "123456")).book.backup).toEqual(book.backup);
     await changePin(session, book, "654321");
@@ -94,7 +94,14 @@ describe("private accounts on one phone", () => {
   it("gives accounts from before automatic backups a plan", async () => {
     const { backup: _none, ...old } = person("Asha");
     const session = await createProfile("123456", old as Book);
-    expect((await unlock(session.id, "123456")).book.backup).toEqual({ to: "drive" });
+    expect((await unlock(session.id, "123456")).book.backup).toEqual({});
+  });
+
+  it("asks again when an older account used a place that is gone", async () => {
+    const server = { url: "https://pc.example/", key: "server-key" };
+    const old = { ...person("Asha"), backup: { to: "drive", drive: { refreshToken: "k" }, server } };
+    const session = await createProfile("123456", old as unknown as Book);
+    expect((await unlock(session.id, "123456")).book.backup).toEqual({ server });
   });
 
   it("refuses weak PINs", async () => {
@@ -121,25 +128,26 @@ describe("backup files", () => {
     await expect(readBackup(file, "red kettle")).rejects.toThrow("does not open");
   });
 
-  it("never carries keys to Drive or a server, or lets a file choose them", async () => {
+  it("never carries keys to a server, or lets a file choose one", async () => {
     const connected = planBackup(book, {
-      to: "server", password: "blue kettle", drive: { refreshToken: "lasting-key" }, server: { url: "https://pc.example/", key: "server-key" },
+      to: "server", password: "blue kettle", server: { url: "https://pc.example/", key: "server-key" },
     });
     const file = await writeBackup(connected, at);
-    for (const secret of ["lasting-key", "server-key", "blue kettle", "pc.example"]) expect(file).not.toContain(secret);
+    for (const secret of ["server-key", "blue kettle", "pc.example"]) expect(file).not.toContain(secret);
     const forged = JSON.parse(file);
     forged.book.backup = connected.backup;
-    expect((await readBackup(JSON.stringify(forged))).backup).toEqual({ to: "drive" });
+    expect((await readBackup(JSON.stringify(forged))).backup).toEqual({});
   });
 
   it("counts the whole book as waiting when it gets a new automatic place", () => {
     const saved = markBackedUp(book, at, book.changesSinceBackup);
     expect(saved.changesSinceBackup).toBe(0);
     expect(planBackup(saved, { to: "email" }).changesSinceBackup).toBe(0);
-    const connected = planBackup(saved, { to: "drive", drive: { refreshToken: "k" } });
+    const connected = planBackup(saved, { to: "server", server: { url: "https://pc.example/", key: "k" } });
     expect(connected.changesSinceBackup).toBe(1);
     expect(isAutomatic(connected.backup)).toBe(true);
-    expect(isAutomatic(planBackup(connected, { to: "server" }).backup)).toBe(false);
+    expect(isAutomatic(planBackup(connected, { to: "file" }).backup)).toBe(false);
+    expect(isAutomatic(planBackup(saved, { to: "server" }).backup)).toBe(false);
   });
 
   it("still opens backups made while the app was called Daybook", async () => {

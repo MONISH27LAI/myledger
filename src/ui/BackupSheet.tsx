@@ -4,21 +4,36 @@ import { today } from "../core/dates";
 import { entriesToCsv, mailtoUrl } from "../core/export";
 import { writeBackup } from "../storage/backup";
 import { checkServer } from "../storage/destinations";
-import { connectGoogle } from "../storage/google";
 import { useAutoBackup } from "./AutoBackup";
 import type { IconName } from "./icons";
 import { Choice, ErrorText, Field, Sheet, useAction } from "./parts";
-import { backupFile, canShare, csvFile, isPhone, sendFiles } from "./platform";
+import { backupFile, canChooseFolder, canShare, csvFile, isIOS, isPhone, saveFiles, sendFiles } from "./platform";
 import { locale, useBook } from "./store";
 
 const PLACES: { value: BackupPlace; label: string; icon: IconName }[] = [
-  { value: "drive", label: "Google Drive", icon: "cloud" },
-  { value: "file", label: "Phone or PC", icon: "device" },
+  { value: "file", label: "Phone, PC or cloud drive", icon: "device" },
   { value: "server", label: "My server", icon: "server" },
   { value: "email", label: "Email", icon: "mail" },
 ];
 
 export const placeLabel = (to: BackupPlace) => PLACES.find((p) => p.value === to)!.label;
+
+const PLACE_HINTS: Record<BackupPlace, string> = {
+  file: isIOS
+    ? "You pick the folder: this iPhone, iCloud Drive, or another app in Files such as Google Drive. It takes a tap each time."
+    : "You save the file and keep it where you like. It takes a tap each time.",
+  server: "For people who run their own server. Backups then happen by themselves. You connect it after this.",
+  email: "You send it to your own address. It takes a tap each time.",
+};
+
+/** Starts with nothing chosen, because where records go is each person's own decision. */
+export function PlaceChoice({ value, onChange }: { value: BackupPlace | undefined; onChange: (to: BackupPlace) => void }) {
+  return <Choice label="Keep backups in" value={value} options={PLACES} onChange={onChange} />;
+}
+
+export function PlaceHint({ to }: { to: BackupPlace | undefined }) {
+  return <p className="hint">{to ? PLACE_HINTS[to] : "Choose one. You can change it at any time in Settings."}</p>;
+}
 
 const lastBackup = (at: string | null) =>
   at ? `Last made ${new Date(at).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" })}` : "Never made";
@@ -32,40 +47,10 @@ export function BackupSheet({ onClose }: { onClose: () => void }) {
       <p>
         A backup holds every entry, account and category. It can bring everything back if you lose this phone or forget your PIN.
       </p>
-      <Choice label="Keep backups in" value={to} options={PLACES} onChange={(place) => void run(() => update((b) => planBackup(b, { to: place })))} />
+      <PlaceChoice value={to} onChange={(place) => void run(() => update((b) => planBackup(b, { to: place })))} />
       <ErrorText>{error}</ErrorText>
-      {to === "drive" ? <Drive /> : to === "server" ? <Server /> : <SendFiles key={to} to={to} onClose={onClose} />}
+      {to === "server" ? <Server /> : to ? <SendFiles key={to} to={to} onClose={onClose} /> : <PlaceHint to={to} />}
     </Sheet>
-  );
-}
-
-function Drive() {
-  const { book, profileId, update } = useBook();
-  const { busy, error, run } = useAction();
-  const auto = useAutoBackup();
-  if (book.backup.drive) {
-    return (
-      <>
-        <Automatic place="your Google Drive, in a folder called MyLedger backups" />
-        <button type="button" className="quiet danger-text" disabled={busy} onClick={() => void run(() => update((b) => planBackup(b, { drive: undefined })))}>
-          Disconnect Google Drive
-        </button>
-        <ErrorText>{error}</ErrorText>
-      </>
-    );
-  }
-  return (
-    <>
-      <p>
-        Connect once, and MyLedger backs up to your own Google Drive by itself whenever it is open and online. It can see only the
-        files it makes there, nothing else in your Drive. <a href="./privacy/">Privacy policy</a>
-      </p>
-      <ErrorText>{error || auto.error}</ErrorText>
-      <button type="button" className="primary" disabled={busy} onClick={() => void run(() => connectGoogle(profileId))}>
-        {busy ? "Opening Google…" : "Connect Google Drive"}
-      </button>
-      <p className="hint">Google opens to ask for your permission. When you come back, enter your PIN to finish.</p>
-    </>
   );
 }
 
@@ -225,19 +210,25 @@ function SendFiles({ to, onClose }: { to: "file" | "email"; onClose: () => void 
           <p className="hint">
             {to === "file"
               ? shares
-                ? "Next, choose Save to Files. To have it on your PC as well, pick an iCloud Drive folder that your PC also uses."
-                : "The files go to this computer's Downloads folder."
+                ? isIOS
+                  ? "Next, choose Save to Files and pick the folder: this iPhone, iCloud Drive, or another app such as Google Drive if you use it."
+                  : "Next, choose the app or folder to keep them in."
+                : canChooseFolder
+                  ? "Next, choose the folder for each file."
+                  : "The files go to this computer's Downloads folder."
               : shares
                 ? "Next, choose Mail, paste your address and send."
                 : "This browser cannot attach files by itself. Save them, then attach them to the email."}
-            {" "}This takes a tap each time. Google Drive and a server do not.
+            {" "}This takes a tap each time. Only a server of your own works without one.
           </p>
           <ErrorText>{error}</ErrorText>
           <button
             type="button" className="primary" disabled={!ready || busy}
             onClick={() => void run(async () => {
               const { files, at, changes } = ready!;
-              const result = await sendFiles(files, `MyLedger backup ${today()}`, Boolean(shares));
+              const result = shares || to === "email"
+                ? await sendFiles(files, `MyLedger backup ${today()}`, Boolean(shares))
+                : await saveFiles(files);
               if (result === "cancelled") return;
               await update((b) => markBackedUp(b, at, changes));
               if (result === "saved" && to === "email") return setSaved(true);
@@ -280,12 +271,14 @@ export function BackupNotice({ onOpen }: { onOpen: () => void }) {
   const { backup, lastBackupAt, changesSinceBackup: waiting } = book;
   const recent = lastBackupAt && Date.now() - Date.parse(lastBackupAt) < 86_400_000;
   const automatic = isAutomatic(backup);
-  if (!waiting || (automatic ? recent || !error : recent && backup.to !== "drive")) return null;
-  const connect = backup.to === "drive" && !automatic;
+  const connect = backup.to === "server" && !automatic;
+  if (!waiting || (automatic ? recent || !error : recent && backup.to && !connect)) return null;
   return (
     <section className="notice">
       <p>{waiting === 1 ? "1 change is" : `${waiting.toLocaleString(locale)} changes are`} only on this phone.</p>
-      <button type="button" className="secondary" onClick={onOpen}>{connect ? "Connect Google Drive" : automatic ? "See why" : "Back up"}</button>
+      <button type="button" className="secondary" onClick={onOpen}>
+        {!backup.to ? "Choose where to back up" : connect ? "Connect your server" : automatic ? "See why" : "Back up"}
+      </button>
     </section>
   );
 }

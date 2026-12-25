@@ -1,7 +1,6 @@
 import { BookError, type BackupPlan, type Book } from "../core/book";
 import { today } from "../core/dates";
 import { writeBackup } from "./backup";
-import { saveToDrive } from "./google";
 
 type Server = NonNullable<BackupPlan["server"]>;
 
@@ -11,21 +10,12 @@ export function backupName(name: string, profileId: string, month: string): stri
   return ["myledger-backup", safe, month, profileId.slice(0, 8)].filter(Boolean).join("-") + ".json";
 }
 
-/** The person and month from a name made above, or null for any other file. */
-export function readBackupName(file: string): { person: string; month: string } | null {
-  const found = /^(?:myledger|daybook)-backup-(?:(.+)-)?(\d{4}-\d{2})-[0-9a-f]{8}\.json$/.exec(file);
-  return found && { person: (found[1] ?? "").replaceAll("-", " "), month: found[2]! };
-}
-
-/** Sends a full backup to the place this person connected, without needing a tap. */
+/** Sends a full backup to the server this person connected, without needing a tap. */
 export async function sendBackup(book: Book, profileId: string, at: string): Promise<void> {
-  const { to, drive, server, password } = book.backup;
-  const month = today().slice(0, 7);
-  const name = backupName(book.settings.name, profileId, month);
-  const text = await writeBackup(book, at, password);
-  if (to === "drive" && drive) await saveToDrive(drive.refreshToken, { name, profileId, month, text });
-  else if (to === "server" && server) await callServer(server, "PUT", name, text);
-  else throw new BookError("Choose where backups go first.");
+  const { to, server, password } = book.backup;
+  if (to !== "server" || !server) throw new BookError("Connect your server first.");
+  const name = backupName(book.settings.name, profileId, today().slice(0, 7));
+  await callServer(server, "PUT", name, await writeBackup(book, at, password));
 }
 
 /** Checks the address and key before they are saved. */

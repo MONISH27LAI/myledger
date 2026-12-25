@@ -58,6 +58,37 @@ export async function sendFiles(
       if ((error as DOMException).name !== "NotAllowedError") throw error;
     }
   }
+  download(files);
+  return "saved";
+}
+
+type SavePicker = (options: { suggestedName: string; id: string }) => Promise<FileSystemFileHandle>;
+const savePicker = () => (window as { showSaveFilePicker?: SavePicker }).showSaveFilePicker;
+
+/** Chrome and Edge on a computer let people pick the folder. Other browsers only save to Downloads. */
+export const canChooseFolder = !isPhone && Boolean(savePicker());
+
+/** Saves each file where the person chooses. The first is the one that counts, so stopping after it is not a cancel. */
+export async function saveFiles(files: File[]): Promise<"saved" | "cancelled"> {
+  if (!canChooseFolder) {
+    download(files);
+    return "saved";
+  }
+  for (const file of files) {
+    try {
+      const chosen = await savePicker()!({ suggestedName: file.name, id: "myledger" });
+      const writer = await chosen.createWritable();
+      await writer.write(file);
+      await writer.close();
+    } catch (error) {
+      if ((error as DOMException).name !== "AbortError") throw error;
+      return file === files[0] ? "cancelled" : "saved";
+    }
+  }
+  return "saved";
+}
+
+function download(files: File[]): void {
   for (const file of files) {
     const link = document.createElement("a");
     link.href = URL.createObjectURL(file);
@@ -65,7 +96,6 @@ export async function sendFiles(
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
   }
-  return "saved";
 }
 
 /** False for people who ask their phone for less motion, and while nobody can see the screen. */

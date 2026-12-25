@@ -1,5 +1,5 @@
 import { deleteDB, openDB, type DBSchema, type IDBPDatabase } from "idb";
-import { BookError, newId, readBook, type Book } from "../core/book";
+import { BACKUP_PLACES, BookError, newId, readBook, type Book } from "../core/book";
 import { deriveKey, KDF_ITERATIONS, newSalt, open, seal, WrongSecretError, type Sealed } from "./crypto";
 
 /** One person's account on this phone. Only the name is readable without the PIN. */
@@ -114,6 +114,8 @@ export async function unlock(
     });
   }
   const stored = content as Book;
+  // Accounts from older versions may have no plan, or one for a place that is no longer offered.
+  const { to, password, server } = stored.backup ?? {};
   return {
     session: { id, key, revision: record.revision },
     // readBook resets everything about backups, which only suits restored files.
@@ -121,8 +123,7 @@ export async function unlock(
       ...readBook(stored),
       lastBackupAt: stored.lastBackupAt,
       changesSinceBackup: stored.changesSinceBackup,
-      // Accounts made before automatic backups have no plan yet.
-      backup: stored.backup ?? { to: "drive" },
+      backup: { to: BACKUP_PLACES.find((place) => place === to), password, server },
     },
   };
 }

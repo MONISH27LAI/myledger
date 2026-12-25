@@ -1,7 +1,7 @@
 {
   "name": "MyLedger",
   "short_name": "MyLedger",
-  "description": "Free, open source personal accounting. Your records stay on your phone and in your own Google Drive or email.",
+  "description": "Free, open source personal accounting. Your records stay on your phone, and you choose where backups go.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

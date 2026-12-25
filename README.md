@@ -1,7 +1,7 @@
 # MyLedger
 
 Free, open source personal accounting for iPhone. Record what you spend and earn, see it by day, week, month or
-year, and keep a copy of everything in your own Google Drive or email.
+year, and keep a copy of everything wherever you choose.
 
 There is no sign-up, no adverts and no tracking, and nobody but you holds your records.
 
@@ -13,8 +13,8 @@ There is no sign-up, no adverts and no tracking, and nobody but you holds your r
   of entries. The year can start in any month, such as April for an April to March financial year.
 - **Charts:** spending over the last seven days on the first screen, and in each report, bars for income and expenses, a
   line for the balance and ranked bars for categories. Every chart can also be read as a table.
-- **Backup:** automatic to your own Google Drive, once you connect it. You can choose your phone or PC, your own server, or
-  email instead.
+- **Backup:** each person chooses where theirs go: a phone, PC or cloud drive folder, their own server, or email. Nothing is
+  chosen for them, and they can change it at any time.
 - **Email:** any report opens as a text email addressed to you. A picture of the charts with a spreadsheet goes through the
   iPhone's share sheet.
 - **Several people:** each person has a separate, encrypted book with their own PIN and email, on a shared phone or on
@@ -37,34 +37,30 @@ It needs iOS 16.4 or later.
 
 - Records are stored only on the phone, encrypted with AES-256. The key is made from the PIN (PBKDF2, 600,000 rounds).
   The person's name is the only part readable without the PIN.
-- The PIN cannot be reset. A backup is the way back in, so connect Google Drive or save one regularly. The app reminds you
-  when changes exist only on the phone.
-- Reports, spreadsheets and ordinary backups are readable by anyone who can open your email or Drive. You can protect a
-  backup with a password.
+- The PIN cannot be reset. A backup is the way back in, so save one regularly. The app reminds you when changes exist only
+  on the phone.
+- Reports, spreadsheets and ordinary backups are readable by anyone who can open the place you keep them. You can protect
+  a backup with a password.
 - A PIN keeps out other people who use the phone. A short PIN is not strong enough to stop an expert who has copied the
   phone's storage, so keep the phone's own passcode on.
 - Removing the app from the Home Screen deletes its records.
 
 ## Where backups go
 
+Each person picks a place when they create their account, and can change it under **Settings → Backup**.
+
 | Place | By itself? | What happens |
 | --- | --- | --- |
-| Google Drive | Yes | A few seconds after each change, while MyLedger is open and online |
-| My server | Yes | The same, to a server you run |
-| Phone or PC | One tap | Save to Files on an iPhone, or to Downloads on a computer |
+| Phone, PC or cloud drive | One tap | You pick the folder. On an iPhone, **Save to Files** offers the phone, iCloud Drive and other apps you have added to Files. On a computer, Chrome and Edge ask for a folder and other browsers use Downloads |
+| My server | Yes | A few seconds after each change, while MyLedger is open and online |
 | Email | One tap | Through the share sheet, then you press Send |
 
 An iPhone does not let a web app work while it is closed, or write files without a tap. Changes that could not be sent
 wait until MyLedger is next open and online.
 
-In Google Drive, each person gets one file a month in a folder called **MyLedger backups**. Every file is complete, and
-earlier months are left as they were. MyLedger asks Google only for access to files it made itself, and cannot see
-anything else in your Drive. The phone sends records straight to Google. MyLedger's site only helps with signing in: it
-swaps Google's sign-in codes for keys, and stores nothing. The lasting key is kept in your encrypted book on the phone and
-is never written into a backup.
-
-To cut the connection completely, disconnect it in MyLedger and also remove MyLedger from your Google Account's list of
-connected apps.
+MyLedger does not connect to anyone's Google, Apple or other account, so whoever hosts it needs no developer account or
+keys. A server gets one file a month for each person. Every file is complete, and earlier months are left as they were.
+The server's key is kept in the person's encrypted book and is never written into a backup.
 
 ### Your own server
 
@@ -88,7 +84,7 @@ You need [Node.js](https://nodejs.org) 22.12 or later.
 ```sh
 npm install
 npm run dev      # start at http://localhost:5173
-npm test         # accounting, storage, backup and sign-in helper tests
+npm test         # accounting, storage and backup tests
 npm run build    # type-check and build into dist/
 npm run preview  # serve the built app, including offline use
 ```
@@ -98,7 +94,6 @@ npm run preview  # serve the built app, including offline use
 | `src/core` | Accounting rules, dates, reports and exports. No screens or browser storage. |
 | `src/storage` | Encryption, accounts on the phone, backup files and the places they go. |
 | `src/ui` | The screens. |
-| `functions` | The Google sign-in helper, the only code that runs on the site. |
 | `server` | The optional backup server for your own machine. |
 | `tests` | Tests for everything but the screens. |
 
@@ -106,24 +101,12 @@ Money is held in whole minor units (paise, cents), never as decimals.
 
 ## Host it for free
 
-MyLedger is made for [Cloudflare Pages](https://pages.cloudflare.com), which serves the app and runs the sign-in helper.
+MyLedger is a set of plain files with no code running on the site, so any host with HTTPS can serve the contents of
+`dist/`. This one is on [Cloudflare Pages](https://pages.cloudflare.com): create a Pages project connected to this
+repository, with `npm test && npm run build` as the build command and `dist` as the output directory. The project's name
+becomes its address, and every push to `main` is then tested and published.
 
-1. In the Cloudflare dashboard, create a Pages project connected to this repository. The project's name becomes its
-   address. Use `npm test && npm run build` as the build command and `dist` as the output directory. Every push to `main`
-   is then tested and published.
-2. In the [Google Cloud console](https://console.cloud.google.com), create a project and enable the **Google Drive API**.
-3. Under **Google Auth platform**, set the app's name and support email, and choose **External** as the audience. Google
-   shows that email to everyone who connects. Then choose **Publish app**: while the app is only in testing, Google ends
-   each connection after 7 days.
-4. Under **Clients**, create a **Web application** client. Its only authorised redirect URI is your address with a slash at
-   the end, such as `https://myledgerbook.pages.dev/`.
-5. In the Pages project's settings, add `GOOGLE_CLIENT_ID`, and `GOOGLE_CLIENT_SECRET` as an encrypted secret. Then deploy
-   again, because new values only apply to new deployments. Never commit the secret.
-
-Any other host with HTTPS can serve the contents of `dist/`. Everything works there except Google Drive.
-
-The privacy policy people see is `public/privacy/index.html`. If you host your own copy, change it to describe yours, and
-give its address to Google under **Branding**.
+The privacy policy people see is `public/privacy/index.html`. If you host your own copy, change it to describe yours.
 
 Keep the address the same once people use it. Records belong to the address the app was installed from.
 

@@ -32,13 +32,15 @@ export function SettingsPage() {
   const auto = useAutoBackup();
   const waiting = book.changesSinceBackup;
   const automatic = isAutomatic(book.backup);
-  const place = placeLabel(book.backup.to);
+  const { to } = book.backup;
   const news = waiting ? `${waiting} new ${waiting === 1 ? "change" : "changes"}` : "Nothing new";
   const backupState = automatic
-    ? `${place}, by itself. ${auto.busy ? "Backing up…" : waiting ? `${news} waiting` : "Everything is backed up"}`
-    : book.backup.to === "drive"
-      ? "Google Drive is not connected yet"
-      : `${place}. ${book.lastBackupAt ? `${news} since the last one` : "Never made"}`;
+    ? `My server, by itself. ${auto.busy ? "Backing up…" : waiting ? `${news} waiting` : "Everything is backed up"}`
+    : !to
+      ? "Choose where your backups go"
+      : to === "server"
+        ? "Your server is not connected yet"
+        : `${placeLabel(to)}. ${book.lastBackupAt ? `${news} since the last one` : "Never made"}`;
 
   return (
     <>

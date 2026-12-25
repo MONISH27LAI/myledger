@@ -45,15 +45,16 @@ export interface Settings extends CalendarSettings {
   autoLockMinutes: number;
 }
 
-/** Where this person's backups go. Drive and a server need no tap once connected. */
-export type BackupPlace = "drive" | "server" | "file" | "email";
+/** Where a person can keep backups. Only a server needs no tap once connected. */
+export const BACKUP_PLACES = ["file", "server", "email"] as const;
+export type BackupPlace = (typeof BACKUP_PLACES)[number];
 
 /** Holds keys to other services, so it is saved with the book but never put in a backup. */
 export interface BackupPlan {
-  to: BackupPlace;
+  /** Missing until the person chooses. Nothing decides for them where their records go. */
+  to?: BackupPlace;
   /** Locks automatic backups. Without one they are readable, like the emailed ones. */
   password?: string;
-  drive?: { refreshToken: string };
   server?: { url: string; key: string };
 }
 
@@ -116,7 +117,7 @@ export function createBook(input: { name: string; email: string; currency: strin
     entries: [],
     lastBackupAt: null,
     changesSinceBackup: 0,
-    backup: { to: "drive" },
+    backup: {},
   };
 }
 
@@ -278,8 +279,8 @@ export function markBackedUp(book: Book, at: string, changesIncluded: number): B
   };
 }
 
-export function isAutomatic({ to, drive, server }: BackupPlan): boolean {
-  return Boolean(to === "drive" ? drive : to === "server" && server);
+export function isAutomatic({ to, server }: BackupPlan): boolean {
+  return to === "server" && Boolean(server);
 }
 
 export function planBackup(book: Book, change: Partial<BackupPlan>): Book {
@@ -426,6 +427,6 @@ export function readBook(value: unknown): Book {
     lastBackupAt: typeof raw.lastBackupAt === "string" ? raw.lastBackupAt : null,
     changesSinceBackup: 0,
     // A file must not be able to choose where someone's records are sent.
-    backup: { to: "drive" },
+    backup: {},
   };
 }

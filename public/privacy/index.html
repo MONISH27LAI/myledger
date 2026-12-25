@@ -5,7 +5,7 @@
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'" />
     <title>MyLedger privacy policy</title>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="description" content="What MyLedger keeps, where it keeps it, and how it uses Google Drive." />
+    <meta name="description" content="What MyLedger keeps, where it keeps it, and when records leave your device." />
     <meta name="theme-color" content="#0f523d" />
     <link rel="icon" href="../icon-192.png" />
     <style>
@@ -46,69 +46,35 @@
       <p>There are no adverts, no tracking, no analytics and no cookies.</p>
 
       <h2>When records leave your device</h2>
-      <p>Only when you choose a backup place, or send something yourself:</p>
+      <p>Only when you save or send something, to a place that you choose:</p>
       <ul>
-        <li><b>Google Drive:</b> to your own Drive, once you connect it.</li>
-        <li><b>Your own server:</b> to the address you enter.</li>
-        <li><b>Phone, PC or email:</b> as a file or message that you save or send.</li>
+        <li><b>Phone, PC or cloud drive:</b> as a file, in the folder you pick.</li>
+        <li><b>Email:</b> as a message that you send yourself.</li>
+        <li><b>Your own server:</b> by itself after each change, to the address you enter and nowhere else.</li>
       </ul>
+      <p>
+        Nothing is chosen for you, and you can change the place at any time. MyLedger has no connection to your email or cloud
+        accounts. If you save to one, that company's own privacy policy covers the file from then on.
+      </p>
       <p>
         An ordinary backup can be read by anyone who can open the place it is kept in. You can set a password to lock your backups.
       </p>
 
-      <h2>How MyLedger uses Google Drive</h2>
-      <p>Connecting Google Drive is your choice. If you connect it:</p>
-      <ul>
-        <li>
-          <b>What it can reach:</b> only the backup files and the folder that MyLedger itself makes in your Drive. It cannot see your other
-          files, your email or your contacts. The permission is Google's <code>drive.file</code>.
-        </li>
-        <li>
-          <b>What it does:</b> saves a backup of your book, updates that backup when your records change, and lists and reads those
-          backups when you restore.
-        </li>
-        <li>
-          <b>Where the records go:</b> straight from your device to Google. They do not pass through MyLedger's website.
-        </li>
-        <li>
-          <b>What the website does:</b> it helps with signing in. Your device sends it the sign-in code or key that Google issued, and it
-          swaps that with Google for a short-lived key. It does not store or log the code or the keys.
-        </li>
-        <li>
-          <b>Where the lasting key is kept:</b> on your device, inside your encrypted book. It is never written into a backup.
-        </li>
-      </ul>
-      <p>
-        Data from Google is not shared with or sold to anyone, and is not used for adverts or to train AI models. MyLedger's use and
-        transfer of information received from Google APIs follows the
-        <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including
-        its Limited Use requirements.
-      </p>
-
       <h2>Stopping and deleting</h2>
       <ul>
-        <li>
-          <b>Stop Google Drive backups:</b> disconnect Google Drive in the app under Settings, then Backup. To end the permission
-          completely, also remove MyLedger from
-          <a href="https://myaccount.google.com/connections">your Google Account's connections</a>.
-        </li>
-        <li><b>Delete backups:</b> delete the MyLedger backups folder in your Google Drive. The files are yours, and stay until you delete them.</li>
+        <li><b>Stop automatic backups:</b> disconnect your server in the app under Settings, then Backup.</li>
+        <li><b>Delete backups:</b> delete the files from wherever you keep them. They are yours, and MyLedger cannot reach them.</li>
         <li><b>Delete records on your device:</b> use Remove my account in the app's Settings, or remove the app.</li>
       </ul>
 
       <h2>The website</h2>
       <p>
         The app is served by Cloudflare. Like any web host, it handles your internet address and basic details of each request in order to
-        deliver the site and protect it. Google handles your data in your Drive under its own privacy policy.
+        deliver the site and protect it. Your records are never part of those requests.
       </p>
 
-      <h2>Questions and changes</h2>
-      <p>
-        MyLedger is made in the open. Ask a question on the
-        <a href="https://github.com/MONISH27LAI/daybook/issues">project's page on GitHub</a>, where anyone can read it, so leave out your
-        records. You can also write to the contact address Google shows when you connect your Drive.
-      </p>
-      <p>If this policy changes, the new version appears here with a new date. Every earlier version stays public on GitHub.</p>
+      <h2>Changes</h2>
+      <p>If this policy changes, the new version appears here with a new date.</p>
       <p class="dates">Last changed on 25 December 2026.</p>
     </main>
   </body>
