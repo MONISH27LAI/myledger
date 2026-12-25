@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 import type { Plugin } from "vite";
@@ -40,11 +40,14 @@ function offline(): Plugin {
     enforce: "post",
     generateBundle(_, bundle) {
       // Names with an underscore are instructions for the host, not files it serves.
-      const publicFiles = readdirSync("public").filter((f) => !f.startsWith("_"));
+      const names = readdirSync("public").filter((f) => !f.startsWith("_"));
+      // A folder is a page of its own, saved under the address people open.
+      const isPage = (name: string) => existsSync(`public/${name}/index.html`);
+      const publicFiles = names.map((f) => (isPage(f) ? `${f}/` : f));
       const built = Object.keys(bundle).filter((f) => f !== "index.html");
       const hash = createHash("sha256");
       for (const item of Object.values(bundle)) hash.update(item.type === "chunk" ? item.code : item.source);
-      for (const file of publicFiles) hash.update(readFileSync(`public/${file}`));
+      for (const f of names) hash.update(readFileSync(`public/${isPage(f) ? `${f}/index.html` : f}`));
       const template = readFileSync("src/sw.template.js", "utf8");
       hash.update(template);
       this.emitFile({

@@ -80,7 +80,8 @@ export function SettingsPage() {
       <button type="button" className="quiet danger-text" onClick={() => setPanel("remove")}>Remove my account from this phone</button>
       <p className="hint">
         MyLedger is free, open source software under the MIT licence, with no adverts and no tracking. Your records are encrypted on
-        this phone. They leave it only for the backup place you choose, or when you send them.
+        this phone. They leave it only for the backup place you choose, or when you send them.{" "}
+        <a href="./privacy/">Privacy policy</a>
       </p>
 
       {panel === "backup" && <BackupSheet onClose={close} />}

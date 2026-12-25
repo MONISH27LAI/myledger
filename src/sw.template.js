@@ -26,12 +26,13 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET" || new URL(request.url).origin !== self.location.origin) return;
+  const page = new URL(request.url).pathname.endsWith("/privacy/") ? "./privacy/" : "./";
   event.respondWith(
     caches
       .open(CACHE)
       // Hosts that send "Vary: Origin" would otherwise make scripts miss the saved
       // copy, leaving a blank page offline.
-      .then((cache) => cache.match(request.mode === "navigate" ? "./" : request, { ignoreVary: true }))
+      .then((cache) => cache.match(request.mode === "navigate" ? page : request, { ignoreVary: true }))
       .then((cached) => cached ?? fetch(request)),
   );
 });

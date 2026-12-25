@@ -58,7 +58,7 @@ function Drive() {
     <>
       <p>
         Connect once, and MyLedger backs up to your own Google Drive by itself whenever it is open and online. It can see only the
-        files it makes there, nothing else in your Drive.
+        files it makes there, nothing else in your Drive. <a href="./privacy/">Privacy policy</a>
       </p>
       <ErrorText>{error || auto.error}</ErrorText>
       <button type="button" className="primary" disabled={busy} onClick={() => void run(() => connectGoogle(profileId))}>

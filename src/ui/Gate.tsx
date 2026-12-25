@@ -96,6 +96,7 @@ export function Gate({ notice, onOpen }: { notice: string; onOpen: OnOpen }) {
       ) : (
         <Forgot profile={view.profile} onBack={toList} onRestore={() => setView({ name: "restore" })} />
       )}
+      {(view.name === "list" || view.name === "restore") && <a className="small-link" href="./privacy/">Privacy policy</a>}
     </div>
   );
 }

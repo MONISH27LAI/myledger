@@ -122,6 +122,9 @@ MyLedger is made for [Cloudflare Pages](https://pages.cloudflare.com), which ser
 
 Any other host with HTTPS can serve the contents of `dist/`. Everything works there except Google Drive.
 
+The privacy policy people see is `public/privacy/index.html`. If you host your own copy, change it to describe yours, and
+give its address to Google under **Branding**.
+
 Keep the address the same once people use it. Records belong to the address the app was installed from.
 
 ## Licence
