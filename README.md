@@ -7,7 +7,8 @@ There is no sign-up, no adverts and no tracking, and nobody but you holds your r
 
 ## What it does
 
-- **Entries:** expenses, income and transfers, with category, account, date, payee and note. Search across all of them.
+- **Entries:** expenses, income and transfers, with category, account, date, payee and note. UPI and internet banking
+  payments come out of the bank account they use. Search across all of them.
 - **Accounts:** cash, bank, credit card or other, each with an opening balance and a running balance.
 - **Reports:** daily, weekly, monthly and annual, with opening and closing balances, category totals and the full list
   of entries. The year can start in any month, such as April for an April to March financial year.

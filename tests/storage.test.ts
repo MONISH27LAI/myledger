@@ -97,6 +97,21 @@ describe("private accounts on one phone", () => {
     expect((await unlock(session.id, "123456")).book.backup).toEqual({});
   });
 
+  it("gives an older account the newer categories and keeps everything else", async () => {
+    const { categorySet: _set, ...now } = person("Asha");
+    const older = { ...now, categories: now.categories.filter((c) => !["Fuel", "Travel"].includes(c.name)), changesSinceBackup: 3 };
+    const { id } = await createProfile("246810", older as Book);
+    const opened = await unlock(id, "246810");
+    expect(opened.book.categories.map((c) => c.name)).toEqual(expect.arrayContaining(["Fuel", "Travel"]));
+    expect(opened.book.categories).toEqual(expect.arrayContaining(older.categories));
+    expect(opened.book).toMatchObject({ accounts: older.accounts, changesSinceBackup: 3 });
+
+    // Once saved, one the person deletes stays deleted.
+    const without = { ...opened.book, categories: opened.book.categories.filter((c) => c.name !== "Travel") };
+    await saveBook(opened.session, without);
+    expect((await unlock(id, "246810")).book.categories).toEqual(without.categories);
+  });
+
   it("asks again when an older account used a place that is gone", async () => {
     const server = { url: "https://pc.example/", key: "server-key" };
     const old = { ...person("Asha"), backup: { to: "drive", drive: { refreshToken: "k" }, server } };

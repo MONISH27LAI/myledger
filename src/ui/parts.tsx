@@ -49,12 +49,14 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
   );
 }
 
-export function Choice<T extends string>({ label, value, options, onChange, look = "chips" }: {
+export function Choice<T extends string>({ label, value, options, onChange, look = "chips", children }: {
   label: string;
   value: T | undefined;
   options: { value: T; label: string; icon?: IconName }[];
   onChange: (value: T) => void;
   look?: "chips" | "segments";
+  /** Buttons that belong after the options */
+  children?: ReactNode;
 }) {
   const name = useId();
   return (
@@ -67,6 +69,7 @@ export function Choice<T extends string>({ label, value, options, onChange, look
             <span>{o.icon && <Icon name={o.icon} />}{o.label}</span>
           </label>
         ))}
+        {children}
       </div>
     </fieldset>
   );

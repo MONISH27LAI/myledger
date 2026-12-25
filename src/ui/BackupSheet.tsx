@@ -275,7 +275,12 @@ export function BackupNotice({ onOpen }: { onOpen: () => void }) {
   if (!waiting || (automatic ? recent || !error : recent && backup.to && !connect)) return null;
   return (
     <section className="notice">
-      <p>{waiting === 1 ? "1 change is" : `${waiting.toLocaleString(locale)} changes are`} only on this phone.</p>
+      <p>
+        <strong>{waiting === 1 ? "1 change is" : `${waiting.toLocaleString(locale)} changes are`} not backed up yet</strong>
+        <span className="hint">
+          Saved on this phone, but if you lose it or forget your PIN, {waiting === 1 ? "that change is" : "those changes are"} gone.
+        </span>
+      </p>
       <button type="button" className="secondary" onClick={onOpen}>
         {!backup.to ? "Choose where to back up" : connect ? "Connect your server" : automatic ? "See why" : "Back up"}
       </button>

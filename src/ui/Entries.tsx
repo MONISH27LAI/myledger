@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { balancesAt, sum, type Entry } from "../core/book";
+import { balancesAt, paidThrough, sum, type Entry } from "../core/book";
 import { addDays, formatDate, periodFor, today } from "../core/dates";
 import { TYPE_LABEL } from "../core/export";
 import { toPlainDecimal } from "../core/money";
@@ -52,7 +52,7 @@ export function Entries({ onAdd }: { onAdd: () => void }) {
       .filter((e) => {
         if (!words.length) return true;
         const text = [
-          e.payee, e.note, nameOf(e.categoryId), nameOf(e.accountId), nameOf(e.toAccountId),
+          e.payee, e.note, nameOf(e.categoryId), paidThrough(e, nameOf(e.accountId)), nameOf(e.toAccountId),
           TYPE_LABEL[e.type], toPlainDecimal(e.amount, currency), e.date,
         ].join(" ").toLowerCase();
         return words.every((w) => text.includes(w));
@@ -141,7 +141,7 @@ export function EntryRow({ entry: e, onClick }: { entry: Entry; onClick: () => v
   const title = e.payee || (isTransfer ? "Transfer" : nameOf(e.categoryId));
   const details = [
     e.payee && !isTransfer && nameOf(e.categoryId),
-    isTransfer ? `${nameOf(e.accountId)} to ${nameOf(e.toAccountId)}` : nameOf(e.accountId),
+    isTransfer ? `${nameOf(e.accountId)} to ${nameOf(e.toAccountId)}` : paidThrough(e, nameOf(e.accountId)),
     e.note,
   ].filter(Boolean).join(" · ");
   return (

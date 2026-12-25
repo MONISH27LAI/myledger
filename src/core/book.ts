@@ -5,6 +5,10 @@ export type EntryType = "expense" | "income" | "transfer";
 export type CategoryKind = "expense" | "income";
 export type AccountKind = "cash" | "bank" | "card" | "other";
 
+/** Ways to pay straight from a bank account. The money still leaves that account. */
+export const METHODS = { upi: "UPI", netbanking: "Internet banking" } as const;
+export type Method = keyof typeof METHODS;
+
 export interface Account {
   id: string;
   name: string;
@@ -32,6 +36,8 @@ export interface Entry {
   toAccountId?: string;
   /** Income and expenses only */
   categoryId?: string;
+  /** Income and expenses only, when it went through one of these */
+  method?: Method;
   payee: string;
   note: string;
   createdAt: string;
@@ -64,6 +70,8 @@ export interface Book {
   settings: Settings;
   accounts: Account[];
   categories: Category[];
+  /** Which ready-made categories this book has been given, see NEWER_CATEGORIES */
+  categorySet: number;
   entries: Entry[];
   lastBackupAt: string | null;
   /** Entries added, edited or deleted since the last backup file was made */
@@ -78,13 +86,37 @@ export const LIMITS = { name: 60, payee: 120, note: 1000 } as const;
 
 export class BookError extends Error {}
 
-const DEFAULT_CATEGORIES: Record<CategoryKind, string[]> = {
+/** The last of each kind stays last when more are added. */
+const FIRST_CATEGORIES = {
   expense: [
     "Groceries", "Eating out", "Transport", "Housing", "Bills & utilities", "Health",
     "Education", "Shopping", "Entertainment", "Gifts & donations", "Other expense",
   ],
   income: ["Salary", "Business", "Interest", "Gifts received", "Other income"],
-};
+} as const;
+const NEWER_CATEGORIES = {
+  expense: [
+    "Fuel", "Travel", "Mobile & internet", "Subscriptions", "Clothing", "Personal care",
+    "Family & children", "Insurance", "Loan repayments", "Repairs", "Taxes & fees",
+  ],
+  income: ["Bonus", "Freelance", "Rent received", "Refunds", "Pension"],
+} as const;
+export type ReadyCategory = (typeof FIRST_CATEGORIES | typeof NEWER_CATEGORIES)[CategoryKind][number];
+const CATEGORY_SET = 2;
+
+/** Given once to each book, so a category someone then deletes does not come back. */
+function addNewerCategories(categories: Category[]): Category[] {
+  const result = [...categories];
+  for (const kind of ["expense", "income"] as const) {
+    const taken = new Set(categories.filter((c) => c.kind === kind).map((c) => c.name.toLowerCase()));
+    const added = NEWER_CATEGORIES[kind]
+      .filter((name) => !taken.has(name.toLowerCase()))
+      .map((name): Category => ({ id: newId(), name, kind }));
+    const last = result.findIndex((c) => c.kind === kind && c.name === FIRST_CATEGORIES[kind].at(-1));
+    result.splice(last < 0 ? result.length : last, 0, ...added);
+  }
+  return result;
+}
 
 export const newId = (): string => crypto.randomUUID();
 
@@ -111,9 +143,12 @@ export function createBook(input: { name: string; email: string; currency: strin
       { id: newId(), name: "Cash", kind: "cash", opening: 0 },
       { id: newId(), name: "Bank", kind: "bank", opening: 0 },
     ],
-    categories: (["expense", "income"] as const).flatMap((kind) =>
-      DEFAULT_CATEGORIES[kind].map((name) => ({ id: newId(), name, kind })),
+    categories: addNewerCategories(
+      (["expense", "income"] as const).flatMap((kind) =>
+        FIRST_CATEGORIES[kind].map((name) => ({ id: newId(), name, kind })),
+      ),
     ),
+    categorySet: CATEGORY_SET,
     entries: [],
     lastBackupAt: null,
     changesSinceBackup: 0,
@@ -142,6 +177,9 @@ function checkEntry(book: Pick<Book, "accounts" | "categories">, draft: EntryDra
   } else if (!book.categories.some((c) => c.id === draft.categoryId && c.kind === draft.type)) {
     throw new BookError("Choose a category.");
   }
+  if (draft.method !== undefined && !Object.hasOwn(METHODS, draft.method)) {
+    throw new BookError("Choose how it was paid.");
+  }
 }
 
 function tidy(draft: EntryDraft): EntryDraft {
@@ -155,7 +193,7 @@ function tidy(draft: EntryDraft): EntryDraft {
   };
   return draft.type === "transfer"
     ? { ...base, toAccountId: draft.toAccountId }
-    : { ...base, categoryId: draft.categoryId };
+    : { ...base, categoryId: draft.categoryId, ...(draft.method !== undefined && { method: draft.method }) };
 }
 
 export function saveEntry(book: Book, draft: EntryDraft, id?: string, now = new Date()): Book {
@@ -290,6 +328,11 @@ export function planBackup(book: Book, change: Partial<BackupPlan>): Book {
   return { ...book, backup, changesSinceBackup: waiting };
 }
 
+/** "UPI (Bank)", or just the account when there is nothing more to say. */
+export function paidThrough(entry: Entry, accountName: string): string {
+  return entry.method ? `${METHODS[entry.method]} (${accountName})` : accountName;
+}
+
 /** Balance of each account at the end of the given day. */
 export function balancesAt(book: Book, date: ISODate): Map<string, number> {
   const balances = new Map(book.accounts.map((a) => [a.id, a.opening]));
@@ -399,6 +442,7 @@ export function readBook(value: unknown): Book {
       accountId: text(e.accountId, "an entry account"),
       toAccountId: e.toAccountId as string | undefined,
       categoryId: e.categoryId as string | undefined,
+      method: e.method as Method | undefined,
       payee: text(e.payee, "an entry"),
       note: text(e.note, "an entry note", LIMITS.note),
     });
@@ -422,7 +466,8 @@ export function readBook(value: unknown): Book {
     version: 1,
     settings,
     accounts,
-    categories,
+    categories: Number(raw.categorySet) >= CATEGORY_SET ? categories : addNewerCategories(categories),
+    categorySet: CATEGORY_SET,
     entries,
     lastBackupAt: typeof raw.lastBackupAt === "string" ? raw.lastBackupAt : null,
     changesSinceBackup: 0,

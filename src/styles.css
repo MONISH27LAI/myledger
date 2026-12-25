@@ -212,6 +212,7 @@ button:disabled { opacity: 0.5; cursor: default; }
 .search { position: relative; }
 .search .icon { position: absolute; left: 14px; top: 14px; width: 20px; height: 20px; color: var(--muted); pointer-events: none; }
 .search input[type="search"] { padding-left: 42px; border-color: transparent; border-radius: 14px; box-shadow: var(--lift); }
+.notice strong, .notice .hint { display: block; }
 .notice .secondary { background: var(--card); min-height: 44px; }
 
 /* Forms. Inputs stay at 16px or more so the iPhone does not zoom in. */
@@ -242,6 +243,7 @@ fieldset { border: 0; min-width: 0; }
 .chips label, .segments label { position: relative; display: block; }
 .chips input, .segments input { position: absolute; inset: 0; opacity: 0; margin: 0; width: 100%; height: 100%; cursor: pointer; }
 .chips span { display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 8px 15px 8px 12px; border-radius: 14px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+.chips button { display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 8px 14px 8px 12px; border: 0; border-radius: 14px; background: none; color: var(--accent); font-weight: 600; box-shadow: inset 0 0 0 1px var(--line); }
 .chips .icon { width: 20px; height: 20px; color: var(--accent); }
 .chips input:checked + span .icon { color: inherit; }
 .chips input:checked + span { background: var(--accent); color: var(--on-accent); box-shadow: none; }

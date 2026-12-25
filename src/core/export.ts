@@ -1,4 +1,4 @@
-import type { Book, Entry } from "./book";
+import { METHODS, paidThrough, type Book, type Entry } from "./book";
 import { formatDate, periodLabel } from "./dates";
 import { formatMoney, toPlainDecimal } from "./money";
 import { formatShare, type Report } from "./reports";
@@ -16,7 +16,7 @@ export function entriesToCsv(book: Book, entries: Entry[]): string {
   const accounts = new Map(book.accounts.map((a) => [a.id, a.name]));
   const categories = new Map(book.categories.map((c) => [c.id, c.name]));
   const header = [
-    "Date", "Type", "Category", "Paid to / received from", "Note", "Account", "To account",
+    "Date", "Type", "Category", "Paid to / received from", "Note", "Account", "To account", "Method",
     "Money in", "Money out", "Transferred", "Currency",
   ];
   const rows = entries.map((e) => {
@@ -29,6 +29,7 @@ export function entriesToCsv(book: Book, entries: Entry[]): string {
       cell(e.note),
       cell(accounts.get(e.accountId) ?? ""),
       cell(accounts.get(e.toAccountId ?? "") ?? ""),
+      e.method ? METHODS[e.method] : "",
       e.type === "income" ? amount : "",
       e.type === "expense" ? amount : "",
       e.type === "transfer" ? amount : "",
@@ -45,7 +46,7 @@ function entryLine(book: Book, e: Entry, locale?: string): string {
   const where =
     e.type === "transfer"
       ? `${name(book.accounts, e.accountId)} to ${name(book.accounts, e.toAccountId)}`
-      : `${name(book.categories, e.categoryId)}, ${name(book.accounts, e.accountId)}`;
+      : `${name(book.categories, e.categoryId)}, ${paidThrough(e, name(book.accounts, e.accountId))}`;
   const details = [e.payee, e.note.replace(/\s+/g, " ")].filter(Boolean).join(", ");
   return `${formatDate(e.date, { day: "numeric", month: "short" }, locale)}: ${TYPE_LABEL[e.type]} ${formatMoney(e.amount, book.settings.currency, locale)}, ${where}${details ? ` (${details})` : ""}`;
 }

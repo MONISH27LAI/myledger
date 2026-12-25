@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  balancesAt, createBook, deleteEntry, isEmail, markBackedUp, readBook, removeAccount, removeCategory,
+  balancesAt, createBook, deleteEntry, isEmail, markBackedUp, paidThrough, readBook, removeAccount, removeCategory,
   saveAccount, saveCategory, saveEntry, saveSettings, sum, type Book, type EntryDraft,
 } from "../src/core/book";
 import { addDays, periodFor, type PeriodKind } from "../src/core/dates";
@@ -72,6 +72,29 @@ describe("entries", () => {
     for (const change of bad) expect(() => saveEntry(book, draft(book, change))).toThrow();
   });
 
+  it("takes UPI and internet banking payments out of the bank account", () => {
+    let book = fresh();
+    const [cash, bank] = book.accounts;
+    book = saveEntry(book, draft(book, { accountId: bank!.id, method: "upi", amount: 25000 }));
+    book = saveEntry(book, draft(book, { accountId: bank!.id, method: "netbanking", amount: 5000 }));
+    book = saveEntry(book, draft(book, { type: "income", accountId: bank!.id, method: "upi", amount: 1000 }));
+    expect(balancesAt(book, "2026-12-31").get(bank!.id)).toBe(-29000);
+    expect(balancesAt(book, "2026-12-31").get(cash!.id)).toBe(0);
+    expect(book.entries.map((e) => paidThrough(e, "Bank"))).toEqual(["UPI (Bank)", "Internet banking (Bank)", "UPI (Bank)"]);
+    expect(readBook(JSON.parse(JSON.stringify(book))).entries).toEqual(book.entries);
+    expect(() => saveEntry(book, draft(book, { method: "toString" as "upi" }))).toThrow("how it was paid");
+
+    const report = buildReport(book, periodFor("day", "2026-12-25", book.settings));
+    expect(entriesToCsv(book, book.entries).split("\r\n")[1]).toContain(",Bank,,UPI,,250");
+    expect(reportEmail(book, report, 100000).body).toContain("UPI (Bank)");
+
+    const id = book.entries[0]!.id;
+    const cashAgain = saveEntry(book, draft(book, { accountId: cash!.id }), id).entries[0]!;
+    expect(cashAgain).not.toHaveProperty("method");
+    const moved = saveEntry(book, draft(book, { type: "transfer", method: "upi" }), id).entries[0]!;
+    expect(moved).not.toHaveProperty("method");
+  });
+
   it("edits in place and drops fields of the old type", () => {
     let book = fresh();
     book = saveEntry(book, draft(book));
@@ -95,6 +118,29 @@ describe("accounts and categories", () => {
     const used = book.entries[0]!.categoryId!;
     expect(removeCategory(book, used).categories.find((c) => c.id === used)).toMatchObject({ archived: true });
   });
+  it("gives an older book the newer categories once, before Other", () => {
+    const { categorySet: _set, ...now } = fresh();
+    const names = (book: Book, kind: string) => book.categories.filter((c) => c.kind === kind).map((c) => c.name);
+    const older = {
+      ...now,
+      // Made before the newer ones existed, with one deleted, one renamed and one added by hand
+      categories: now.categories
+        .filter((c) => ["Groceries", "Transport", "Other expense", "Salary"].includes(c.name))
+        .map((c) => (c.name === "Transport" ? { ...c, name: "Bus" } : c))
+        .concat({ id: "own", name: "fuel", kind: "expense" }),
+    };
+    const updated = readBook(older);
+    expect(names(updated, "expense")).toEqual([
+      "Groceries", "Bus", "Travel", "Mobile & internet", "Subscriptions", "Clothing", "Personal care",
+      "Family & children", "Insurance", "Loan repayments", "Repairs", "Taxes & fees", "Other expense", "fuel",
+    ]);
+    expect(names(updated, "income")).toEqual(["Salary", "Bonus", "Freelance", "Rent received", "Refunds", "Pension"]);
+    expect(updated.changesSinceBackup).toBe(0);
+
+    const travel = updated.categories.find((c) => c.name === "Travel")!.id;
+    expect(names(readBook(removeCategory(updated, travel)), "expense")).not.toContain("Travel");
+  });
+
   it("refuses blank and repeated names", () => {
     const book = fresh();
     expect(() => saveAccount(book, { name: " cash ", kind: "cash", opening: 0 })).toThrow("already have");
