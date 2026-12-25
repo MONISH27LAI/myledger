@@ -4,7 +4,7 @@ import { addDays, formatDate, periodFor, today } from "../core/dates";
 import { TYPE_LABEL } from "../core/export";
 import { toPlainDecimal } from "../core/money";
 import { weekUpTo } from "../core/reports";
-import { BackupSheet } from "./BackupSheet";
+import { BackupNotice, BackupSheet } from "./BackupSheet";
 import { BarChart } from "./Chart";
 import { EntryForm } from "./EntryForm";
 import { categoryIcon, Icon, Tile } from "./icons";
@@ -12,7 +12,6 @@ import { BigMoney, Cover, Money } from "./parts";
 import { locale, useBook } from "./store";
 
 const PAGE = 100;
-const DAY_MS = 86_400_000;
 
 export function useNames() {
   const { book } = useBook();
@@ -71,12 +70,9 @@ export function Entries({ onAdd }: { onAdd: () => void }) {
     return [...groups];
   }, [found, limit]);
 
-  const waiting = book.changesSinceBackup;
-  const backupDue = waiting > 0 && (!book.lastBackupAt || Date.now() - Date.parse(book.lastBackupAt) > DAY_MS);
-
   return (
     <>
-      <Cover title={`${book.settings.name}'s daybook`} sun>
+      <Cover title={`${book.settings.name}'s ledger`} sun>
         <p className="balance"><span>Balance</span><BigMoney minor={totals.balance} currency={currency} /></p>
       </Cover>
       <dl className="card figures">
@@ -85,12 +81,7 @@ export function Entries({ onAdd }: { onAdd: () => void }) {
         <div><dt>Earned in {monthName}</dt><dd><Money minor={totals.income} currency={currency} /></dd></div>
       </dl>
 
-      {backupDue && (
-        <section className="notice">
-          <p>{waiting === 1 ? "1 change is" : `${waiting.toLocaleString(locale)} changes are`} only on this phone.</p>
-          <button type="button" className="secondary" onClick={() => setBackingUp(true)}>Back up to email</button>
-        </section>
-      )}
+      <BackupNotice onOpen={() => setBackingUp(true)} />
 
       {week.some((day) => day.expense > 0) && (
         <section className="card">

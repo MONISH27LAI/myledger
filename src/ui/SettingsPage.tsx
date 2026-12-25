@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { BookError, LIMITS, removeCategory, saveCategory, saveSettings, type Category, type CategoryKind } from "../core/book";
+import { BookError, isAutomatic, LIMITS, removeCategory, saveCategory, saveSettings, type Category, type CategoryKind } from "../core/book";
 import { formatDate } from "../core/dates";
 import { unlock } from "../storage/profiles";
-import { BackupSheet } from "./BackupSheet";
+import { useAutoBackup } from "./AutoBackup";
+import { BackupSheet, placeLabel } from "./BackupSheet";
 import { checkNewPin } from "./Gate";
 import { categoryIcon, Icon, Tile, type IconName } from "./icons";
 import { Choice, Cover, ErrorText, Field, PinField, Sheet, useAction } from "./parts";
@@ -28,15 +29,22 @@ export function SettingsPage() {
       <Icon name="next" />
     </button>
   );
-  const last = book.lastBackupAt
-    ? `Last made ${new Date(book.lastBackupAt).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" })}`
-    : "Never made";
+  const auto = useAutoBackup();
+  const waiting = book.changesSinceBackup;
+  const automatic = isAutomatic(book.backup);
+  const place = placeLabel(book.backup.to);
+  const news = waiting ? `${waiting} new ${waiting === 1 ? "change" : "changes"}` : "Nothing new";
+  const backupState = automatic
+    ? `${place}, by itself. ${auto.busy ? "Backing up…" : waiting ? `${news} waiting` : "Everything is backed up"}`
+    : book.backup.to === "drive"
+      ? "Google Drive is not connected yet"
+      : `${place}. ${book.lastBackupAt ? `${news} since the last one` : "Never made"}`;
 
   return (
     <>
       <Cover title="Settings" />
       <div className="card rows">
-        {link("backup", "mail", "Back up to email", `${last}. ${book.changesSinceBackup ? `${book.changesSinceBackup} ${book.changesSinceBackup === 1 ? "change" : "changes"} since.` : "Nothing new since."}`)}
+        {link("backup", "cloud", "Backup", backupState)}
         {link("details", "person", "Name and email", `${settings.name}, ${settings.email}`)}
         {link("categories", "tag", "Categories", "Add, rename or hide")}
         {link("pin", "lock", "Change PIN", "Used to unlock and encrypt your records")}
@@ -71,8 +79,8 @@ export function SettingsPage() {
       </p>
       <button type="button" className="quiet danger-text" onClick={() => setPanel("remove")}>Remove my account from this phone</button>
       <p className="hint">
-        Daybook is free, open source software under the MIT licence. It has no server, no adverts and no tracking. Your records are
-        encrypted on this phone and leave it only when you send them.
+        MyLedger is free, open source software under the MIT licence, with no adverts and no tracking. Your records are encrypted on
+        this phone. They leave it only for the backup place you choose, or when you send them.
       </p>
 
       {panel === "backup" && <BackupSheet onClose={close} />}
@@ -204,7 +212,7 @@ function Remove({ onClose }: { onClose: () => void }) {
           This deletes {book.entries.length === 1 ? "1 entry" : `${book.entries.length.toLocaleString(locale)} entries`} from this phone for good.{" "}
           {book.changesSinceBackup > 0
             ? `${book.changesSinceBackup === 1 ? "1 change is" : `${book.changesSinceBackup.toLocaleString(locale)} changes are`} not in any backup, so back up first if you want to keep your records.`
-            : "Your backup files in your email are not touched."}
+            : "Your backups are not touched."}
         </p>
         <PinField label="Your PIN" value={pin} onChange={setPin} />
         <ErrorText>{error}</ErrorText>

@@ -5,8 +5,9 @@ import { defineConfig } from "vitest/config";
 import type { Plugin } from "vite";
 
 /**
- * The browser itself blocks the built app from contacting any other server or
- * running injected code. Left out of `npm run dev`, which needs a live socket.
+ * The browser itself refuses to run any code that is not part of the built app.
+ * It may contact any https address, because people can back up to a server of
+ * their own. Left out of `npm run dev`, which needs a live socket.
  */
 const CSP = [
   "default-src 'none'",
@@ -15,7 +16,7 @@ const CSP = [
   "img-src 'self' data:",
   "font-src 'self'",
   "manifest-src 'self'",
-  "connect-src 'self'",
+  "connect-src 'self' https:",
   "worker-src 'self'",
   "base-uri 'none'",
   "form-action 'none'",
@@ -23,7 +24,7 @@ const CSP = [
 
 function privacyPolicy(): Plugin {
   return {
-    name: "daybook-csp",
+    name: "myledger-csp",
     apply: "build",
     transformIndexHtml: () => [
       { tag: "meta", attrs: { "http-equiv": "Content-Security-Policy", content: CSP }, injectTo: "head-prepend" },
@@ -34,11 +35,12 @@ function privacyPolicy(): Plugin {
 /** Writes sw.js with the exact list of built files, so the app opens offline. */
 function offline(): Plugin {
   return {
-    name: "daybook-offline",
+    name: "myledger-offline",
     apply: "build",
     enforce: "post",
     generateBundle(_, bundle) {
-      const publicFiles = readdirSync("public");
+      // Names with an underscore are instructions for the host, not files it serves.
+      const publicFiles = readdirSync("public").filter((f) => !f.startsWith("_"));
       const built = Object.keys(bundle).filter((f) => f !== "index.html");
       const hash = createHash("sha256");
       for (const item of Object.values(bundle)) hash.update(item.type === "chunk" ? item.code : item.source);

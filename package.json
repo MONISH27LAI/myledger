@@ -1,8 +1,8 @@
 {
-  "name": "daybook",
+  "name": "myledger",
   "version": "0.1.0",
   "private": true,
-  "description": "Free, open source personal accounting for iPhone. Private accounts, daily to annual reports, and backups sent to your own email.",
+  "description": "Free, open source personal accounting for iPhone. Private accounts, daily to annual reports, and automatic backups to your own Google Drive.",
   "license": "MIT",
   "type": "module",
   "scripts": {

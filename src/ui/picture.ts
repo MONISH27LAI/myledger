@@ -69,7 +69,7 @@ export async function reportPicture(
     ctx.fillRect(0, 0, WIDTH, COVER);
     ctx.drawImage(sun, 0, 0, sun.width, sun.height * 0.84, WIDTH - 420, COVER - 168, 400, 168);
     text(periodLabel(report.period, locale), EDGE, 122, 60, { weight: 600, font: DISPLAY, colour: "#fff4e4", max: INNER - 370 });
-    text(`${name}'s daybook`, EDGE, 176, 30, { colour: "#b9d3c6", max: INNER - 370 });
+    text(`${name}'s ledger`, EDGE, 176, 30, { colour: "#b9d3c6", max: INNER - 370 });
     y = COVER + 14;
     const figures: [string, string][] = [
       ["Opening balance", money(report.opening)],
@@ -181,5 +181,5 @@ export async function reportPicture(
 
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
   if (!blob) throw new Error("The chart picture could not be made");
-  return new File([blob], `daybook-charts-${report.period.kind}-${report.period.start}.png`, { type: "image/png" });
+  return new File([blob], `myledger-charts-${report.period.kind}-${report.period.start}.png`, { type: "image/png" });
 }

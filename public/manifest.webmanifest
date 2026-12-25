@@ -1,7 +1,7 @@
 {
-  "name": "Daybook",
-  "short_name": "Daybook",
-  "description": "Free, open source personal accounting. Your records stay on your phone and in your own email.",
+  "name": "MyLedger",
+  "short_name": "MyLedger",
+  "description": "Free, open source personal accounting. Your records stay on your phone and in your own Google Drive or email.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

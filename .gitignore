@@ -3,7 +3,13 @@ dist
 *.log
 .DS_Store
 # Never commit anyone's accounts
+myledger-backup-*
 daybook-backup-*
+myledger-backups
+daybook-backups
+myledger-entries-*
 daybook-entries-*
+myledger-report-*
 daybook-report-*
+myledger-charts-*
 daybook-charts-*

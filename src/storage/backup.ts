@@ -10,8 +10,9 @@ const MAX_ITERATIONS = 5_000_000;
 
 export class PasswordNeededError extends Error {}
 
-export async function writeBackup(book: Book, createdAt: string, password?: string): Promise<string> {
-  const head = { app: "daybook", format: 1, createdAt };
+export async function writeBackup(full: Book, createdAt: string, password?: string): Promise<string> {
+  const { backup: _keys, ...book } = full;
+  const head = { app: "myledger", format: 1, createdAt };
   if (!password) return JSON.stringify({ ...head, book }, null, 1);
   const salt = newSalt();
   const { iv, data } = await seal(await deriveKey(password, salt, KDF_ITERATIONS), book);
@@ -31,11 +32,12 @@ export async function readBackup(text: string, password?: string): Promise<Book>
   try {
     file = JSON.parse(text.replace(/^\ufeff/, ""));
   } catch {
-    throw new BookError("This is not a Daybook backup file.");
+    throw new BookError("This is not a MyLedger backup file.");
   }
-  if (file?.app !== "daybook") throw new BookError("This is not a Daybook backup file.");
+  // Backups made while the app was called Daybook still open.
+  if (file?.app !== "myledger" && file?.app !== "daybook") throw new BookError("This is not a MyLedger backup file.");
   if (file.format !== 1) {
-    throw new BookError("This backup was made by a newer version of Daybook. Update the app first.");
+    throw new BookError("This backup was made by a newer version of MyLedger. Update the app first.");
   }
 
   let content = file.book;

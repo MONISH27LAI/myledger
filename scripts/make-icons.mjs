@@ -4,57 +4,31 @@
 // the double rule that closes off a total in a ledger.
 import { writeFileSync } from "node:fs";
 import { crc32, deflateSync } from "node:zlib";
-
-const toLinear = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
-const toScreen = (v) => Math.round(255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055));
-/** Colours are mixed in linear light, so gradients stay clean. */
-const colour = (hex) => [1, 3, 5].map((i) => toLinear(parseInt(hex.slice(i, i + 2), 16) / 255));
-const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
-const clamp = (v) => Math.max(0, Math.min(1, v));
+import {
+  clamp, colour, COUNT, FOLD, mix, PAGE_ANGLE, pageColour, pageEnd, RIGHT_SHADE, spineShade, spread, toScreen,
+} from "../src/ui/bookShape.ts";
 
 const CLOTH = { top: colour("#17674c"), bottom: colour("#052019"), glow: colour("#2f8a64") };
-/** From the page in the middle to the ones lying flat */
-const PAGES = ["#fff4e4", "#ffe0bf", "#fdbf92", "#f69a68", "#ea7644", "#d2562c"].map(colour);
-const FOLD = colour("#6d2410");
-const EDGE = colour("#ffe9d2");
 const RULE = colour("#fff0dd");
 
 // Measured on a 100-unit square
 const SPINE = { x: 50, y: 63.5 };
 const RADIUS = 40;
-const COUNT = 11;
-const BEND = 0.62;
 const RULES = [[69.6, 2.5], [74.9, 2.5]];
 const RULE_START = 22;
 
 function pageAt(x, y) {
   const dx = x - SPINE.x;
   const dy = SPINE.y - y;
-  const r = Math.hypot(dx, dy);
-  if (dy < 0 || r > RADIUS) return null;
-  // Pages leave the spine upright and bend outwards.
-  const spread = 1 - BEND * (1 - r / RADIUS) ** 1.6;
-  const angle = Math.PI / 2 + (Math.atan2(dy, dx) - Math.PI / 2) / spread;
+  const r = Math.hypot(dx, dy) / RADIUS;
+  if (dy < 0 || r > 1) return null;
+  const angle = Math.PI / 2 + (Math.atan2(dy, dx) - Math.PI / 2) / spread(r);
   if (angle < 0 || angle > Math.PI) return null;
-  const width = Math.PI / COUNT;
-  const index = Math.min(COUNT - 1, Math.floor(angle / width));
-  // Straight page ends give the outline its facets.
-  if (r > (RADIUS * Math.cos(width / 2)) / Math.cos(angle - (index + 0.5) * width)) return null;
-
-  const middle = (COUNT - 1) / 2;
-  const side = Math.abs(index - middle) / middle;
-  const step = side * (PAGES.length - 1);
-  const low = Math.min(PAGES.length - 2, Math.floor(step));
-  let c = mix(PAGES[low], PAGES[low + 1], step - low);
-  if (index !== middle) {
-    // Each page lies under its neighbour nearer the middle, which shades it.
-    const across = angle / width - index;
-    const away = index < middle ? 1 - across : across;
-    c = mix(c, FOLD, 0.42 * Math.exp(-away * 4.5));
-    c = mix(c, EDGE, 0.3 * clamp((away - 0.72) / 0.28) ** 2);
-  }
-  c = mix(c, FOLD, 0.5 * Math.exp((-r / RADIUS) * 9));
-  return dx > 0 ? c.map((v) => v * (1 - (0.12 * dx) / RADIUS)) : c;
+  const index = Math.min(COUNT - 1, Math.floor(angle / PAGE_ANGLE));
+  const across = angle / PAGE_ANGLE - index;
+  if (r > pageEnd(across)) return null;
+  const c = mix(pageColour(index, across), FOLD, spineShade(r));
+  return dx > 0 ? c.map((v) => v * (1 - (RIGHT_SHADE * dx) / RADIUS)) : c;
 }
 
 function colourAt(x, y) {

@@ -122,14 +122,21 @@ main > * { grid-column: text; }
   background: linear-gradient(172deg, var(--cloth), var(--cloth-deep)); color: var(--on-cloth);
 }
 .gate .card { color: var(--ink); }
+.circling { position: fixed; inset: 0; z-index: 10; touch-action: none; }
+.circling > * { position: absolute; inset: 0; width: 100%; height: 100%; will-change: opacity; }
+/* Only one sunrise book at a time: the one on the page waits for the moving one to land on it. */
+body:has(.circling:not(.landed)) .cover .sun { visibility: hidden; }
+.circling > div { background: linear-gradient(172deg, var(--cloth), var(--cloth-deep)); }
 .brand { display: grid; justify-items: center; gap: 14px; margin-bottom: 8px; text-align: center; }
-.brand img { width: 132px; height: auto; filter: drop-shadow(0 6px 10px rgb(0 0 0 / 0.28)); }
+.book { position: relative; filter: drop-shadow(0 6px 10px rgb(0 0 0 / 0.28)); }
+.book img { display: block; width: 132px; height: auto; }
+.book canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .brand h1 { font-size: 1.75rem; }
 /* On the opening screen the buttons sit low, within reach of a thumb. */
 .front { display: flex; flex-direction: column; align-items: center; }
 .front > * { width: min(100%, 440px); }
 .front .brand { margin-block: auto; padding-block: 24px; gap: 22px; }
-.front .brand img { width: min(78vw, 320px); }
+.front .book img { width: min(78vw, 320px); }
 .front .brand h1 { font-size: 2.75rem; }
 .gate > .lead { text-align: center; color: var(--on-cloth-soft); margin-bottom: 8px; }
 .gate > .primary { background: var(--sun); color: var(--on-sun); }
@@ -258,14 +265,31 @@ body:has(dialog[open]) { overflow: hidden; }
 @media (prefers-reduced-motion: no-preference) {
   .sheet[open] { animation: rise 0.22s ease-out; }
   @keyframes rise { from { transform: translateY(40px); opacity: 0; } }
-  .front .brand img { animation: open 0.9s cubic-bezier(0.2, 0.8, 0.2, 1); transform-origin: 50% 100%; }
-  @keyframes open { from { transform: scale(0.72, 0.3); opacity: 0; } }
+
+  /* The book opens, light rises from its pages, and the title spreads out from the spine. */
+  .opening .brand { position: relative; isolation: isolate; }
+  .opening .brand::before {
+    content: ""; position: absolute; z-index: -1; left: 50%; top: 0; width: 640px; aspect-ratio: 1; translate: -50% -28%; pointer-events: none;
+    background: radial-gradient(closest-side, rgb(249 171 120 / 0.5), rgb(249 171 120 / 0.14) 45%, transparent);
+    animation: sunrise 1.9s ease-in-out both;
+  }
+  .opening .brand h1 { animation: spread 0.8s cubic-bezier(0.3, 0.7, 0.2, 1) 0.85s backwards; }
+  .opening > :not(.brand) { animation: settle 0.6s ease-out 0.7s backwards; }
+  .book.moving img { visibility: hidden; }
+  .book.moving canvas { animation: appear 0.2s ease-out; }
+  .book.fading canvas { opacity: 0; transition: opacity 0.25s; }
+  @keyframes appear { from { opacity: 0; } }
+  @keyframes sunrise { from { opacity: 0; scale: 0.4; } 55% { opacity: 1; } to { opacity: 0; scale: 1.15; } }
+  @keyframes spread { from { clip-path: inset(-10% 50% -40%); opacity: 0; } to { clip-path: inset(-10% -5% -40%); } }
+  @keyframes settle { from { transform: translateY(14px); opacity: 0; } }
   .primary, .secondary, .add { transition: transform 0.12s; }
   .primary:active, .secondary:active, .add:active { transform: scale(0.97); }
 }
 .files { list-style: none; display: grid; gap: 6px; font-weight: 600; }
 .copy { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--card); border-radius: 12px; padding: 8px 8px 8px 14px; }
 .copy .secondary { min-height: 44px; }
+.status { background: var(--card); border-radius: 14px; padding: 12px 14px; font-weight: 600; }
+.status .hint { display: block; font-weight: 400; }
 
 /* Reports */
 .stepper { display: flex; align-items: center; justify-content: space-between; }

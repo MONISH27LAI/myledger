@@ -74,7 +74,7 @@ export function reportEmail(book: Book, report: Report, maxUrlLength: number, lo
   const { currency, email, name } = book.settings;
   const money = (minor: number) => formatMoney(minor, currency, locale);
   const label = periodLabel(report.period, locale);
-  const subject = `Daybook: ${label}`;
+  const subject = `MyLedger: ${label}`;
   const totals = (title: string, items: Report["expenses"]) =>
     items.length
       ? ["", title, ...items.map((c) => `${c.name}: ${money(c.amount)} (${formatShare(c.share)})`)]

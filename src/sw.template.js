@@ -1,5 +1,5 @@
 // Built by vite.config.ts, which fills in the version and the file list.
-const CACHE = "daybook-__VERSION__";
+const CACHE = "myledger-__VERSION__";
 const FILES = __FILES__;
 
 self.addEventListener("install", (event) => {
@@ -17,7 +17,7 @@ self.addEventListener("activate", (event) => {
     caches
       .keys()
       .then((keys) =>
-        Promise.all(keys.filter((k) => k.startsWith("daybook-") && k !== CACHE).map((k) => caches.delete(k))),
+        Promise.all(keys.filter((k) => /^(myledger|daybook)-/.test(k) && k !== CACHE).map((k) => caches.delete(k))),
       )
       .then(() => self.clients.claim()),
   );

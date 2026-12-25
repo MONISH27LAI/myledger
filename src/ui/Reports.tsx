@@ -94,7 +94,7 @@ export function Reports() {
           <button
             type="button" className="secondary" disabled={busy || !picture}
             onClick={() => void run(async () => {
-              const file = csvFile(`daybook-report-${kind}-${period.start}`, entriesToCsv(book, report.entries));
+              const file = csvFile(`myledger-report-${kind}-${period.start}`, entriesToCsv(book, report.entries));
               const result = await sendFiles([picture!, file], mail.subject);
               if (result === "saved") toast("Chart picture and spreadsheet saved");
             })}

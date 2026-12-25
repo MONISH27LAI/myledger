@@ -5,6 +5,8 @@ const ua = navigator.userAgent;
 export const isIOS =
   /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
 
+export const isPhone = isIOS || /Android/.test(ua);
+
 export const isInstalled =
   matchMedia("(display-mode: standalone)").matches ||
   (navigator as { standalone?: boolean }).standalone === true;
@@ -13,7 +15,7 @@ export const isInstalled =
 export const isSecure = window.isSecureContext && Boolean(crypto.subtle);
 
 /** Windows drops mail links beyond about 2,000 characters. Phones take far longer ones. */
-export const maxMailUrl = isIOS || /Android/.test(ua) ? 8000 : 1900;
+export const maxMailUrl = isPhone ? 8000 : 1900;
 
 /** Asks the browser not to clear the records when storage runs low. */
 export function keepStorage(): void {
@@ -42,8 +44,12 @@ export function canShare(files: File[]): boolean {
  * Opens the share sheet, or saves the files where there is none. Must be called
  * straight from a tap: browsers refuse a share that starts later.
  */
-export async function sendFiles(files: File[], title: string): Promise<"shared" | "saved" | "cancelled"> {
-  if (canShare(files)) {
+export async function sendFiles(
+  files: File[],
+  title: string,
+  share = canShare(files),
+): Promise<"shared" | "saved" | "cancelled"> {
+  if (share) {
     try {
       await navigator.share({ files, title });
       return "shared";
@@ -61,3 +67,6 @@ export async function sendFiles(files: File[], title: string): Promise<"shared" 
   }
   return "saved";
 }
+
+/** False for people who ask their phone for less motion, and while nobody can see the screen. */
+export const wantsMotion = () => !document.hidden && !matchMedia("(prefers-reduced-motion: reduce)").matches;

@@ -45,6 +45,18 @@ export interface Settings extends CalendarSettings {
   autoLockMinutes: number;
 }
 
+/** Where this person's backups go. Drive and a server need no tap once connected. */
+export type BackupPlace = "drive" | "server" | "file" | "email";
+
+/** Holds keys to other services, so it is saved with the book but never put in a backup. */
+export interface BackupPlan {
+  to: BackupPlace;
+  /** Locks automatic backups. Without one they are readable, like the emailed ones. */
+  password?: string;
+  drive?: { refreshToken: string };
+  server?: { url: string; key: string };
+}
+
 /** Everything one person owns. Each person has their own book. */
 export interface Book {
   version: 1;
@@ -55,6 +67,7 @@ export interface Book {
   lastBackupAt: string | null;
   /** Entries added, edited or deleted since the last backup file was made */
   changesSinceBackup: number;
+  backup: BackupPlan;
 }
 
 export type EntryDraft = Omit<Entry, "id" | "createdAt" | "updatedAt">;
@@ -103,6 +116,7 @@ export function createBook(input: { name: string; email: string; currency: strin
     entries: [],
     lastBackupAt: null,
     changesSinceBackup: 0,
+    backup: { to: "drive" },
   };
 }
 
@@ -264,6 +278,17 @@ export function markBackedUp(book: Book, at: string, changesIncluded: number): B
   };
 }
 
+export function isAutomatic({ to, drive, server }: BackupPlan): boolean {
+  return Boolean(to === "drive" ? drive : to === "server" && server);
+}
+
+export function planBackup(book: Book, change: Partial<BackupPlan>): Book {
+  const backup = { ...book.backup, ...change };
+  // Nothing has reached a new place yet, so the whole book counts as waiting.
+  const waiting = isAutomatic(backup) ? Math.max(1, book.changesSinceBackup) : book.changesSinceBackup;
+  return { ...book, backup, changesSinceBackup: waiting };
+}
+
 /** Balance of each account at the end of the given day. */
 export function balancesAt(book: Book, date: ISODate): Map<string, number> {
   const balances = new Map(book.accounts.map((a) => [a.id, a.opening]));
@@ -323,7 +348,7 @@ function uniqueIds(items: { id: string }[], what: string): void {
 export function readBook(value: unknown): Book {
   const raw = record(value, "the book");
   if (raw.version !== 1) {
-    throw new BookError("This backup was made by a newer version of Daybook. Update the app first.");
+    throw new BookError("This backup was made by a newer version of MyLedger. Update the app first.");
   }
   const s = record(raw.settings, "settings");
   const email = text(s.email, "the email address");
@@ -400,5 +425,7 @@ export function readBook(value: unknown): Book {
     entries,
     lastBackupAt: typeof raw.lastBackupAt === "string" ? raw.lastBackupAt : null,
     changesSinceBackup: 0,
+    // A file must not be able to choose where someone's records are sent.
+    backup: { to: "drive" },
   };
 }

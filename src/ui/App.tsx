@@ -2,10 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Book } from "../core/book";
 import { changePin, ConflictError, removeProfile, saveBook, type Session } from "../storage/profiles";
 import { Accounts } from "./Accounts";
+import { AutoBackup } from "./AutoBackup";
+import { CirclingBooks } from "./CirclingBooks";
 import { Entries } from "./Entries";
 import { EntryForm } from "./EntryForm";
 import { Gate } from "./Gate";
 import { Icon } from "./icons";
+import { wantsMotion } from "./platform";
 import { Reports } from "./Reports";
 import { SettingsPage } from "./SettingsPage";
 import { BookContext, type OpenBook } from "./store";
@@ -27,6 +30,8 @@ export function App() {
   const [opened, setOpened] = useState<Opened | null>(null);
   const [notice, setNotice] = useState("");
   const [toast, setToast] = useState("");
+  /** Books circle while this is set, starting from where the sunrise book stood. */
+  const [circling, setCircling] = useState<{ from: DOMRect | null } | null>(null);
   const current = useRef<Opened | null>(null);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
 
@@ -108,11 +113,24 @@ export function App() {
     [opened, save, lock],
   );
 
-  if (!value) return <Gate notice={notice} onOpen={(session, book) => show({ session, book })} />;
+  if (!value) {
+    return (
+      <Gate
+        notice={notice}
+        onOpen={(session, book) => {
+          setCircling(wantsMotion() ? { from: document.querySelector(".book")?.getBoundingClientRect() ?? null } : null);
+          show({ session, book });
+        }}
+      />
+    );
+  }
   return (
     <BookContext value={value}>
-      <Main />
+      <AutoBackup>
+        <Main />
+      </AutoBackup>
       <div className="toast" role="status">{toast && <span>{toast}</span>}</div>
+      {circling && <CirclingBooks from={circling.from} onDone={() => setCircling(null)} />}
     </BookContext>
   );
 }

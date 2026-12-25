@@ -30,6 +30,7 @@ export interface Session {
 
 export class ConflictError extends BookError {}
 
+/** The app was first called Daybook. A new name here would hide the books people already have. */
 const DB_NAME = "daybook";
 const FREE_ATTEMPTS = 5;
 const WAIT_MS = 30_000;
@@ -115,8 +116,14 @@ export async function unlock(
   const stored = content as Book;
   return {
     session: { id, key, revision: record.revision },
-    // readBook resets the backup counters, which only suits restored files.
-    book: { ...readBook(stored), lastBackupAt: stored.lastBackupAt, changesSinceBackup: stored.changesSinceBackup },
+    // readBook resets everything about backups, which only suits restored files.
+    book: {
+      ...readBook(stored),
+      lastBackupAt: stored.lastBackupAt,
+      changesSinceBackup: stored.changesSinceBackup,
+      // Accounts made before automatic backups have no plan yet.
+      backup: stored.backup ?? { to: "drive" },
+    },
   };
 }
 

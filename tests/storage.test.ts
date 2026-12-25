@@ -1,6 +1,6 @@
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
-import { createBook, saveEntry, type Book } from "../src/core/book";
+import { createBook, isAutomatic, markBackedUp, planBackup, saveEntry, type Book } from "../src/core/book";
 import { PasswordNeededError, readBackup, writeBackup } from "../src/storage/backup";
 import {
   changePin, ConflictError, createProfile, listProfiles, removeProfile, resetDatabase, saveBook, unlock,
@@ -71,6 +71,32 @@ describe("private accounts on one phone", () => {
     expect((await unlock(first.id, "111111")).book.entries[0]!.amount).toBe(100);
   });
 
+  it("keeps the backup plan on the phone, unreadable, through a PIN change", async () => {
+    const book = planBackup(person("Asha"), { drive: { refreshToken: "lasting-key" } });
+    const session = await createProfile("123456", book);
+    expect((await unlock(session.id, "123456")).book.backup).toEqual(book.backup);
+    await changePin(session, book, "654321");
+    expect((await unlock(session.id, "654321")).book.backup).toEqual(book.backup);
+    const stored = await new Promise<unknown[]>((resolve) => {
+      indexedDB.open("daybook").onsuccess = function () {
+        const database = this.result;
+        database.transaction("profiles").objectStore("profiles").getAll().onsuccess = function () {
+          // Left open, it would block the reset before the next test.
+          database.close();
+          resolve(this.result);
+        };
+      };
+    });
+    const bytes = (stored[0] as { data: Uint8Array }).data;
+    expect(new TextDecoder("latin1").decode(bytes) + JSON.stringify(stored)).not.toContain("lasting-key");
+  });
+
+  it("gives accounts from before automatic backups a plan", async () => {
+    const { backup: _none, ...old } = person("Asha");
+    const session = await createProfile("123456", old as Book);
+    expect((await unlock(session.id, "123456")).book.backup).toEqual({ to: "drive" });
+  });
+
   it("refuses weak PINs", async () => {
     for (const pin of ["", "12345", "abcdef", "1234567890123"]) {
       await expect(createProfile(pin, person("Asha"))).rejects.toThrow("6 to 12 digits");
@@ -95,10 +121,39 @@ describe("backup files", () => {
     await expect(readBackup(file, "red kettle")).rejects.toThrow("does not open");
   });
 
+  it("never carries keys to Drive or a server, or lets a file choose them", async () => {
+    const connected = planBackup(book, {
+      to: "server", password: "blue kettle", drive: { refreshToken: "lasting-key" }, server: { url: "https://pc.example/", key: "server-key" },
+    });
+    const file = await writeBackup(connected, at);
+    for (const secret of ["lasting-key", "server-key", "blue kettle", "pc.example"]) expect(file).not.toContain(secret);
+    const forged = JSON.parse(file);
+    forged.book.backup = connected.backup;
+    expect((await readBackup(JSON.stringify(forged))).backup).toEqual({ to: "drive" });
+  });
+
+  it("counts the whole book as waiting when it gets a new automatic place", () => {
+    const saved = markBackedUp(book, at, book.changesSinceBackup);
+    expect(saved.changesSinceBackup).toBe(0);
+    expect(planBackup(saved, { to: "email" }).changesSinceBackup).toBe(0);
+    const connected = planBackup(saved, { to: "drive", drive: { refreshToken: "k" } });
+    expect(connected.changesSinceBackup).toBe(1);
+    expect(isAutomatic(connected.backup)).toBe(true);
+    expect(isAutomatic(planBackup(connected, { to: "server" }).backup)).toBe(false);
+  });
+
+  it("still opens backups made while the app was called Daybook", async () => {
+    for (const password of [undefined, "blue kettle"]) {
+      const older = { ...JSON.parse(await writeBackup(book, at, password)), app: "daybook" };
+      expect("encrypted" in older).toBe(Boolean(password));
+      expect((await readBackup(JSON.stringify(older), password)).entries).toEqual(book.entries);
+    }
+  });
+
   it("explains files it cannot use", async () => {
-    await expect(readBackup("hello")).rejects.toThrow("not a Daybook backup");
-    await expect(readBackup("null")).rejects.toThrow("not a Daybook backup");
-    await expect(readBackup('{"app":"daybook","format":9}')).rejects.toThrow("newer version");
-    await expect(readBackup('{"app":"daybook","format":1,"encrypted":{"iterations":1e12}}', "x")).rejects.toThrow("damaged");
+    await expect(readBackup("hello")).rejects.toThrow("not a MyLedger backup");
+    await expect(readBackup("null")).rejects.toThrow("not a MyLedger backup");
+    await expect(readBackup('{"app":"myledger","format":9}')).rejects.toThrow("newer version");
+    await expect(readBackup('{"app":"myledger","format":1,"encrypted":{"iterations":1e12}}', "x")).rejects.toThrow("damaged");
   });
 });
